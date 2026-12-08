@@ -40,6 +40,9 @@ const P2_KEYS: Record<string, Action> = {
 const DEADZONE = 0.16;
 const STEER_RATE = 7.5;
 
+/** In solo play, treat the P2 arrow keys as a second binding for Player 1. */
+const SOLO_KEYS: Record<string, Action> = { ...P1_KEYS, ...P2_KEYS };
+
 function deadzone(v: number): number {
   if (Math.abs(v) < DEADZONE) return 0;
   const sign = Math.sign(v);
@@ -118,11 +121,13 @@ export class InputManager {
         case "down":
           if (down) brake = 1;
           break;
+        // Screen-space steering: the chase cam looks along +forward, which puts
+        // world +X on the left of the screen. So "right" maps to negative yaw.
         case "left":
-          if (down) steer -= 1;
+          if (down) steer += 1;
           break;
         case "right":
-          if (down) steer += 1;
+          if (down) steer -= 1;
           break;
         case "drift":
           if (down) drift = true;
@@ -135,7 +140,7 @@ export class InputManager {
 
     if (pad) {
       const ax = deadzone(pad.axes[0] ?? 0);
-      if (ax !== 0) steer += ax;
+      if (ax !== 0) steer -= ax;
       const rt = pad.buttons[7]?.value ?? 0;
       const lt = pad.buttons[6]?.value ?? 0;
       if (rt > 0.05) throttle = Math.max(throttle, rt);
@@ -173,7 +178,7 @@ export class InputManager {
     const players: RaceInput[] = [];
     for (let i = 0; i < Math.max(1, playerCount); i++) {
       if (i >= playerCount) break;
-      const keymap = i === 0 ? P1_KEYS : P2_KEYS;
+      const keymap = i === 0 ? (playerCount === 1 ? SOLO_KEYS : P1_KEYS) : P2_KEYS;
       players.push(this.readPlayer(i, keymap, padFor(i), dt));
     }
 
