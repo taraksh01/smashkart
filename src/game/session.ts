@@ -161,6 +161,8 @@ export class Session {
   private healthBars: HealthBars;
   private rng: Rng;
   private params = new Map<number, VehicleParams>();
+  /** Scratch object for per-kart params folded with condition. */
+  private readonly liveParams: VehicleParams = { ...DEFAULT_PARAMS };
   private minimapPoints: { x: number; z: number }[] = [];
   private finishTimer = 4;
   private message: string | null = null;
@@ -448,9 +450,28 @@ export class Session {
     });
   }
 
+  /**
+   * Handling folded with condition. On circuits a wrecked kart genuinely limps
+   * — top speed, acceleration and grip fade as HP drops — so chip damage is a
+   * real cost, not a number that only matters at zero. Arenas use base handling
+   * because condition there already ends in elimination.
+   */
+  private kartParams(kart: Kart): VehicleParams {
+    const base = this.params.get(kart.id)!;
+    if (!this.track) return base;
+    const hp = clamp(kart.hp / kart.maxHp, 0, 1);
+    const p = this.liveParams;
+    Object.assign(p, base);
+    p.maxSpeed = base.maxSpeed * (0.82 + 0.18 * hp);
+    p.accel = base.accel * (0.78 + 0.22 * hp);
+    p.grip = base.grip * (0.86 + 0.14 * hp);
+    p.gripDrift = base.gripDrift * (0.86 + 0.14 * hp);
+    return p;
+  }
+
   private stepKart(kart: Kart, input: RaceInput, dt: number, isArena: boolean, racing: boolean): void {
     const v = kart.vehicle;
-    const params = this.params.get(kart.id)!;
+    const params = this.kartParams(kart);
     let surface: Surface = "road";
 
     if (this.track) {
@@ -489,6 +510,11 @@ export class Session {
     }
 
     this.emitTyreFx(kart);
+
+    // A wrecked kart trails smoke so its condition is readable from outside.
+    if (this.track && kart.hp < kart.maxHp * 0.35 && Math.abs(v.speed) > 6 && Math.random() < 0.3) {
+      this.effects.spray(v.x, kart.groundY + 0.9, v.z, 0x9a9a9a, 1, 1.3);
+    }
 
     if (this.track) {
       const near = this.track.nearest(v.x, v.z, kart.racer.hint);
@@ -555,6 +581,9 @@ export class Session {
 
   private respawnKart(kart: Kart): void {
     kart.outTimer = 0;
+    // Capture condition before reset() restores the kart to full health.
+    const destroyed = kart.hp <= 0.01;
+    const keepHp = kart.hp;
     if (this.track) {
       const near = this.track.nearest(kart.vehicle.x, kart.vehicle.z);
       const sm = this.track.sampleAt(near.s);
@@ -566,7 +595,9 @@ export class Session {
       const spawn = this.arena.spawns[kart.id % this.arena.spawns.length];
       kart.reset(spawn.x, spawn.z, spawn.heading, 0);
     }
-    kart.hp = Math.max(kart.hp, kart.maxHp * 0.6);
+    // Wrecked karts come back badly hurt; out-of-bounds rescues keep their
+    // existing damage instead of healing for free.
+    kart.hp = destroyed ? kart.maxHp * 0.45 : Math.max(keepHp, kart.maxHp * 0.5);
     kart.invuln = 2;
     this.effects.burst(kart.vehicle.x, kart.groundY + 1, kart.vehicle.z, {
       count: 18,
@@ -754,10 +785,12 @@ export class Session {
         consume();
         break;
       case "triple": {
-        this.projectiles.spawn("missile", kart.id, v.x + fx * 2, y, v.z + fz * 2, v.heading);
+        // A real fan of three, not three separate trigger pulls.
+        for (let i = -1; i <= 1; i++) {
+          this.projectiles.spawn("missile", kart.id, v.x + fx * 2, y, v.z + fz * 2, v.heading + i * 0.13);
+        }
         this.audio.play("fire");
-        kart.tripleLeft = kart.tripleLeft > 0 ? kart.tripleLeft - 1 : 2;
-        if (kart.tripleLeft <= 0) consume();
+        consume();
         break;
       }
       case "mine":
@@ -833,10 +866,9 @@ export class Session {
       if (victim.isPlayer) this.setMessage("KART DOWN", 2.2, "bad");
       else if (attacker?.isPlayer) this.setMessage("TAKEDOWN!", 1.6, "big");
     } else {
-      // Circuits: destroyed karts sit out a recovery, which costs real track time.
-      victim.hp = victim.maxHp * 0.35;
-      victim.vehicle.stun = Math.max(victim.vehicle.stun, 1.6);
-      victim.respawnTimer = 3.2;
+      // Circuits: destruction costs a long recovery and you come back hurt.
+      victim.vehicle.stun = Math.max(victim.vehicle.stun, 2.6);
+      victim.respawnTimer = 4.2;
       if (victim.isPlayer) this.setMessage("SMASHED — RECOVERING", 2.2, "bad");
     }
   }

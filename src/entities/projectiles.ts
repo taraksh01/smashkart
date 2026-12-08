@@ -52,11 +52,13 @@ export interface HitEvent {
 }
 
 const SPECS: Record<ProjectileKind, { damage: number; radius: number; life: number; arm: number }> = {
-  homing: { damage: 34, radius: 1.3, life: 6, arm: 0.12 },
-  missile: { damage: 30, radius: 1.2, life: 3.4, arm: 0.1 },
-  mine: { damage: 52, radius: 2.4, life: 40, arm: 0.6 },
+  // Aimed/active weapons out-punish fire-and-forget ones: the Bolt hits
+  // hardest of the projectiles, the auto-aim Tracker and passive Mine less.
+  homing: { damage: 30, radius: 1.3, life: 6, arm: 0.12 },
+  missile: { damage: 38, radius: 1.2, life: 3.4, arm: 0.1 },
+  mine: { damage: 40, radius: 2.4, life: 40, arm: 0.6 },
   oil: { damage: 0, radius: 3.6, life: 30, arm: 0.15 },
-  pulse: { damage: 40, radius: 0, life: 0.7, arm: 0 },
+  pulse: { damage: 46, radius: 0, life: 0.7, arm: 0 },
 };
 
 export class Projectiles {
@@ -316,9 +318,9 @@ export class Projectiles {
     return this.list.length;
   }
 
-  /** Live hazards for the AI to swerve around. */
-  hazards(): Projectile[] {
-    return this.list.filter((p) => p.grounded);
+  /** Every live projectile — the AI uses this to see and dodge incoming fire. */
+  all(): readonly Projectile[] {
+    return this.list;
   }
 
   dispose(): void {

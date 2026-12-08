@@ -86,7 +86,6 @@ export class Kart {
   eliminated = false;
   respawnTimer = 0;
   score = 0;
-  tripleLeft = 0;
   lastHitBy = -1;
   hitFlash = 0;
 
@@ -331,7 +330,6 @@ export class Kart {
     this.respawnTimer = 0;
     this.item = null;
     this.rouletteActive = false;
-    this.tripleLeft = 0;
     this.hitFlash = 0;
     this.spinVisual = 0;
   }

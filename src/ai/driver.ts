@@ -13,7 +13,7 @@ import { angleDelta, clamp } from "../sim/types.ts";
 import { DEFAULT_PARAMS } from "../sim/vehicle.ts";
 import type { Rng } from "../sim/rng.ts";
 import type { Kart } from "../entities/kart.ts";
-import type { Projectiles, Projectile } from "../entities/projectiles.ts";
+import type { Projectiles } from "../entities/projectiles.ts";
 
 export interface AiConfig {
   skill: number;
@@ -67,7 +67,6 @@ export class AiDriver {
   private rng: Rng;
   private cfg: AiConfig;
   private line: Float32Array;
-  private lineIndex: number;
   private mistakeTimer = 0;
   private mistakeOffset = 0;
   private stuckTimer = 0;
@@ -82,8 +81,7 @@ export class AiDriver {
     this.rng = rng;
     this.cfg = cfg;
     this.line = line;
-    this.lineIndex = 0;
-    this.desiredItemDelay = 0.4 + (1 - cfg.aggression) * 1.6;
+    this.desiredItemDelay = 0.4 + (1 - cfg.aggression) * 1.6 + cfg.patience * 0.8;
   }
 
   private racer() {
@@ -109,10 +107,10 @@ export class AiDriver {
     const look = 9 + speed * 0.62;
     const s = racer.s;
     const targetS = s + look;
-    this.lineIndex = track.sToIndex(targetS);
+    const lineIndex = track.sToIndex(targetS);
 
     // Aim at the racing line, nudged around traffic and hazards.
-    let offset = this.line[this.lineIndex];
+    let offset = this.line[lineIndex];
     offset += this.avoidance(ctx, look) * 0.55;
     offset += this.mistakeOffset;
     const targetSample = track.sampleAt(targetS);
@@ -272,18 +270,23 @@ export class AiDriver {
       const urgency = 1 - ahead / (look + 12);
       nudge -= Math.sign(side || this.rng.sign()) * urgency * 4.5;
     }
-    for (const hazard of ctx.projectiles.hazards() as Projectile[]) {
-      if (hazard.owner === this.kart.id) continue;
-      const dx = hazard.x - v.x;
-      const dz = hazard.z - v.z;
+    for (const p of ctx.projectiles.all()) {
+      if (p.owner === this.kart.id) continue;
+      const dx = p.x - v.x;
+      const dz = p.z - v.z;
       const ahead = dx * fx + dz * fz;
-      if (ahead < 1 || ahead > 34) continue;
       const side = dx * rx + dz * rz;
-      if (Math.abs(side) > 8) continue;
-      const urgency = 1 - ahead / 34;
-      nudge -= Math.sign(side || this.rng.sign()) * urgency * 6;
+      if (p.grounded) {
+        if (ahead < 1 || ahead > 34 || Math.abs(side) > 8) continue;
+        nudge -= Math.sign(side || this.rng.sign()) * (1 - ahead / 34) * 6;
+      } else {
+        // Incoming flier: veer out of the line of fire before it arrives.
+        const closing = (p.vx - v.vx) * fx + (p.vz - v.vz) * fz;
+        if (ahead < -2 || ahead > 32 || closing >= -2 || Math.abs(side) > 6) continue;
+        nudge -= Math.sign(side || this.rng.sign()) * (1 - ahead / 32) * 11;
+      }
     }
-    return clamp(nudge, -9, 9);
+    return clamp(nudge, -12, 12);
   }
 
   private onRoad(): boolean {
@@ -356,11 +359,15 @@ export class AiDriver {
       case "homing":
         return aheadDist < 200 ? fire() : false;
       case "missile":
-      case "triple":
-        // Fire readily: a weapon held all race is the same as no weapon.
-        return (aheadDist < 120 && aheadDist > 4 && Math.abs(aheadSide) < 16) || (battle && aheadDist < 55)
+      case "triple": {
+        // Patience trades shot volume for a cleaner line: patient drivers wait
+        // for the target to sit near the reticle, impatient ones spray.
+        const range = 110 + (1 - this.cfg.patience) * 70;
+        const aim = 18 - this.cfg.patience * 6;
+        return (aheadDist < range && aheadDist > 4 && Math.abs(aheadSide) < aim) || (battle && aheadDist < 55)
           ? fire()
           : false;
+      }
       case "mine":
       case "oil":
         return behindDist < 45 || (battle && nearestDist < 60) ? fire() : false;
