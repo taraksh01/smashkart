@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Smash Kart — 3D Combat Racing</title>
+    <meta
+      name="description"
+      content="Smash Kart is a 3D arcade combat kart racer. Drift and boost through Grand Prix cups, fire weapons in Arena battles, and race a friend in split screen."
+    />
+    <meta name="theme-color" content="#070b10" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Chakra+Petch:ital,wght@0,400;0,500;0,600;0,700;1,600&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ctext y='26' font-size='26'%3E%F0%9F%8F%8E%EF%B8%8F%3C/text%3E%3C/svg%3E" />
+  </head>
+  <body>
+    <canvas id="game" aria-label="Smash Kart game viewport"></canvas>
+
+    <div id="ui">
+      <!-- ================= LOADING ================= -->
+      <section id="loading" class="screen is-open" aria-label="Loading">
+        <div class="loading-inner">
+          <div class="wordmark wordmark--lg">Smash&nbsp;Kart</div>
+          <div class="loadbar"><i id="loadbar-fill"></i></div>
+          <p id="loadbar-text" class="muted">Warming up engines…</p>
+        </div>
+      </section>
+
+      <!-- ================= MAIN MENU ================= -->
+      <section id="menu" class="screen" aria-label="Main menu">
+        <header class="brand">
+          <div class="wordmark">Smash&nbsp;Kart</div>
+          <p class="tagline">Arcade combat racing. Drift, boost, and take the fight to the grid.</p>
+        </header>
+        <nav class="menu-list" id="menu-list">
+          <button class="menu-item" data-action="gp">
+            <span class="mi-title">Grand Prix</span>
+            <span class="mi-sub">Four tracks, points, one champion</span>
+          </button>
+          <button class="menu-item" data-action="quick">
+            <span class="mi-title">Quick Race</span>
+            <span class="mi-sub">A single circuit, full grid of rivals</span>
+          </button>
+          <button class="menu-item" data-action="arena">
+            <span class="mi-title">Arena Battle</span>
+            <span class="mi-sub">Weapons only. Last kart standing wins</span>
+          </button>
+          <button class="menu-item" data-action="split">
+            <span class="mi-title">Split Screen</span>
+            <span class="mi-sub">Two players, one keyboard or gamepads</span>
+          </button>
+          <button class="menu-item" data-action="time">
+            <span class="mi-title">Time Trial</span>
+            <span class="mi-sub">Alone on the track. Beat your best lap</span>
+          </button>
+          <button class="menu-item menu-item--ghost" data-action="options">
+            <span class="mi-title">Options</span>
+            <span class="mi-sub">Difficulty, audio, graphics</span>
+          </button>
+        </nav>
+        <footer class="menu-foot">
+          <button class="link" data-action="help">Controls &amp; help</button>
+          <span class="muted" id="best-lap-note"></span>
+        </footer>
+      </section>
+
+      <!-- ================= SETUP ================= -->
+      <section id="setup" class="screen" aria-label="Race setup">
+        <button class="back" data-action="menu" aria-label="Back to menu">‹ Back</button>
+        <h1 class="screen-title" id="setup-title">Set up the race</h1>
+        <div class="setup-grid">
+          <div class="field">
+            <span class="field-label">Track</span>
+            <div class="track-cards" id="track-cards"></div>
+          </div>
+          <div class="field">
+            <span class="field-label">Difficulty</span>
+            <div class="segmented" id="difficulty" role="radiogroup" aria-label="Difficulty">
+              <button role="radio" data-value="easy">Rookie</button>
+              <button role="radio" data-value="normal" aria-checked="true">Racer</button>
+              <button role="radio" data-value="hard">Ace</button>
+              <button role="radio" data-value="insane">Legend</button>
+            </div>
+          </div>
+          <div class="field" id="laps-field">
+            <span class="field-label">Laps</span>
+            <div class="segmented" id="laps" role="radiogroup" aria-label="Laps">
+              <button role="radio" data-value="1">1</button>
+              <button role="radio" data-value="2">2</button>
+              <button role="radio" data-value="3" aria-checked="true">3</button>
+              <button role="radio" data-value="5">5</button>
+            </div>
+          </div>
+          <div class="field" id="kart-field">
+            <span class="field-label">Kart</span>
+            <div class="kart-cards" id="kart-cards"></div>
+          </div>
+        </div>
+        <button class="cta" id="start-race" data-action="start">Start race</button>
+      </section>
+
+      <!-- ================= HUD ================= -->
+      <section id="hud" class="screen" aria-label="Race status">
+        <div class="hud-player" id="hud-p1">
+          <div class="hud-top">
+            <div class="hud-lap">
+              <span class="k">Lap</span>
+              <span class="v" id="p1-lap">1/3</span>
+            </div>
+            <div class="hud-pos"><span class="v" id="p1-pos">1</span><span class="suffix" id="p1-pos-suffix">st</span></div>
+            <canvas class="minimap" id="p1-minimap" width="180" height="180" aria-label="Minimap"></canvas>
+          </div>
+          <div class="hud-center" id="p1-center"></div>
+          <div class="hud-bottom">
+            <div class="hud-health" aria-label="Kart condition">
+              <div class="bar"><i id="p1-hp"></i></div>
+              <span class="hud-tag" id="p1-status"></span>
+            </div>
+            <div class="hud-item" id="p1-item-box">
+              <canvas id="p1-item" width="128" height="128" aria-hidden="true"></canvas>
+              <span class="hud-item-name" id="p1-item-name">—</span>
+            </div>
+            <div class="hud-speed"><span class="v" id="p1-speed">0</span><span class="k">km/h</span></div>
+          </div>
+        </div>
+
+        <div class="hud-player hud-player--p2" id="hud-p2" hidden>
+          <div class="hud-top">
+            <div class="hud-lap"><span class="k">Lap</span><span class="v" id="p2-lap">1/3</span></div>
+            <div class="hud-pos"><span class="v" id="p2-pos">2</span><span class="suffix" id="p2-pos-suffix">nd</span></div>
+            <canvas class="minimap" id="p2-minimap" width="180" height="180" aria-label="Minimap"></canvas>
+          </div>
+          <div class="hud-center" id="p2-center"></div>
+          <div class="hud-bottom">
+            <div class="hud-health">
+              <div class="bar"><i id="p2-hp"></i></div>
+              <span class="hud-tag" id="p2-status"></span>
+            </div>
+            <div class="hud-item" id="p2-item-box">
+              <canvas id="p2-item" width="128" height="128" aria-hidden="true"></canvas>
+              <span class="hud-item-name" id="p2-item-name">—</span>
+            </div>
+            <div class="hud-speed"><span class="v" id="p2-speed">0</span><span class="k">km/h</span></div>
+          </div>
+        </div>
+
+        <div class="hud-msg" id="hud-msg" aria-live="polite"></div>
+        <div class="hud-leader" id="hud-leader"></div>
+      </section>
+
+      <!-- ================= PAUSE ================= -->
+      <section id="pause" class="screen" aria-label="Paused">
+        <div class="card">
+          <h2>Paused</h2>
+          <button class="cta" data-action="resume">Resume</button>
+          <button class="ghost-btn" data-action="restart">Restart</button>
+          <button class="ghost-btn" data-action="quit">Quit to menu</button>
+        </div>
+      </section>
+
+      <!-- ================= RESULTS ================= -->
+      <section id="results" class="screen" aria-label="Results">
+        <div class="card card--wide">
+          <h2 id="results-title">Race complete</h2>
+          <table class="results-table" id="results-table"></table>
+          <div class="cta-row">
+            <button class="cta" data-action="again">Race again</button>
+            <button class="ghost-btn" data-action="quit">Main menu</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= OPTIONS ================= -->
+      <section id="options" class="screen" aria-label="Options">
+        <button class="back" data-action="menu" aria-label="Back to menu">‹ Back</button>
+        <h1 class="screen-title">Options</h1>
+        <div class="opt-grid" id="opt-grid"></div>
+      </section>
+
+      <!-- ================= HELP ================= -->
+      <section id="help" class="screen" aria-label="Controls and help">
+        <button class="back" data-action="menu" aria-label="Back to menu">‹ Back</button>
+        <h1 class="screen-title">Controls</h1>
+        <div class="help-grid">
+          <div class="help-col">
+            <h3>Player 1</h3>
+            <ul class="keys">
+              <li><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> drive</li>
+              <li><kbd>Shift</kbd> drift / power slide</li>
+              <li><kbd>Space</kbd> use item</li>
+              <li><kbd>Q</kbd> look back</li>
+              <li><kbd>E</kbd> horn</li>
+            </ul>
+          </div>
+          <div class="help-col">
+            <h3>Player 2</h3>
+            <ul class="keys">
+              <li><kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd> drive</li>
+              <li><kbd>/</kbd> drift</li>
+              <li><kbd>.</kbd> use item</li>
+            </ul>
+          </div>
+          <div class="help-col">
+            <h3>Anywhere</h3>
+            <ul class="keys">
+              <li><kbd>Esc</kbd> pause</li>
+              <li><kbd>M</kbd> mute</li>
+              <li><kbd>R</kbd> restart race</li>
+              <li>Gamepads work too</li>
+            </ul>
+          </div>
+        </div>
+        <div class="help-tips">
+          <h3>How to win</h3>
+          <p>Hold <kbd>Shift</kbd> into a corner to drift and charge a boost — release for speed. Drive over item boxes to arm a weapon, then <kbd>Space</kbd> to fire. Weapons drain a rival's condition; knock it to zero and they spin out.</p>
+        </div>
+      </section>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
