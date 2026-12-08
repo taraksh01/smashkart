@@ -110,7 +110,7 @@ export class Projectiles {
     } else if (kind === "oil") {
       const puddle = new THREE.Mesh(
         new THREE.CircleGeometry(3.2, 22).rotateX(-Math.PI / 2),
-        new THREE.MeshStandardMaterial({ color: 0x0a0a10, metalness: 0.75, roughness: 0.14, transparent: true, opacity: 0.9 }),
+        new THREE.MeshStandardMaterial({ color: 0x0a0a10, metalness: 0.5, roughness: 0.2, transparent: true, opacity: 0.9 }),
       );
       root.add(puddle);
       g.push(puddle.geometry);

@@ -170,13 +170,13 @@ export function asphaltMap(color: number, size = 256): THREE.CanvasTexture {
   paint(ctx, size, (x, y) => {
     const grain = tileNoise(x / size * 90, y / size * 90, 90, seed);
     const patch = fbm(x / size * 5, y / size * 5, 5, seed + 2, 3);
-    const v = (grain - 0.5) * 34 + (patch - 0.5) * 20;
+    const v = (grain - 0.5) * 34 + (patch - 0.5) * 8;
     return [base[0] + v, base[1] + v, base[2] + v];
   });
   // A few cracks for close-up interest.
-  ctx.strokeStyle = css(shade(color, -22), 0.5);
+  ctx.strokeStyle = css(shade(color, -22), 0.28);
   ctx.lineWidth = 1;
-  for (let i = 0; i < 9; i++) {
+  for (let i = 0; i < 5; i++) {
     ctx.beginPath();
     let px = hash2(i, 1, 9) * size;
     let py = hash2(i, 2, 9) * size;

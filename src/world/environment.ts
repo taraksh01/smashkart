@@ -26,6 +26,23 @@ const SKY_FRAG = /* glsl */ `
   uniform vec3 uSunColor;
   uniform float uHaze;
   varying vec3 vWorld;
+  float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+  float vnoise(vec2 p) {
+    vec2 i = floor(p);
+    vec2 f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    float a = hash(i);
+    float b = hash(i + vec2(1.0, 0.0));
+    float c = hash(i + vec2(0.0, 1.0));
+    float d = hash(i + vec2(1.0, 1.0));
+    return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+  }
+  float cloudFbm(vec2 p) {
+    float v = 0.0;
+    float amp = 0.5;
+    for (int i = 0; i < 4; i++) { v += amp * vnoise(p); p *= 2.03; amp *= 0.5; }
+    return v;
+  }
   void main() {
     vec3 dir = normalize(vWorld);
     float h = dir.y;
@@ -35,6 +52,16 @@ const SKY_FRAG = /* glsl */ `
     col += uSunColor * pow(d, 320.0) * 4.0;
     col += uSunColor * pow(d, 10.0) * uHaze;
     col += uSunColor * pow(max(0.0, 1.0 - abs(h) * 3.0), 2.0) * uHaze * 0.25;
+
+    // Soft cloud band above the horizon so the sky isn't a flat gradient.
+    vec2 uv = dir.xz / max(0.06, abs(h) + 0.22) * 1.5;
+    float cl = cloudFbm(uv + vec2(1.7, 4.3));
+    float band = smoothstep(0.02, 0.45, h) * (1.0 - smoothstep(0.55, 0.95, h));
+    float cover = clamp((cl - 0.46) * 2.2, 0.0, 1.0) * band * uHaze * 0.55;
+    col = mix(col, mix(col * 0.86, uSunColor, 0.35) + 0.06, cover);
+
+    // Dither to hide banding in the smooth gradient.
+    col += (hash(gl_FragCoord.xy) - 0.5) / 255.0;
     gl_FragColor = vec4(col, 1.0);
   }
 `;
@@ -56,6 +83,7 @@ export class Environment {
   private theme: Theme;
   private time = 0;
   private glow?: THREE.Sprite;
+  private sunOffset = new THREE.Vector3();
 
   constructor(theme: Theme, track: Track, shadows: boolean, shadowMapSize: number) {
     this.theme = theme;
@@ -105,7 +133,10 @@ export class Environment {
     this.sun.target.position.copy(center);
     this.group.add(this.sun);
     this.group.add(this.sun.target);
-    const shadowSpan = Math.max(spanX, spanZ) * 0.62 + 60;
+    // A compact shadow box that follows the action: crisp contact shadows
+    // without re-rendering the whole circuit's shadow map every frame.
+    const shadowSpan = 85;
+    this.sunOffset.copy(this.sunDir).multiplyScalar(520);
     this.sun.castShadow = shadows;
     if (shadows) {
       this.sun.shadow.mapSize.set(shadowMapSize, shadowMapSize);
@@ -115,7 +146,7 @@ export class Environment {
       cam.top = shadowSpan;
       cam.bottom = -shadowSpan;
       cam.near = 1;
-      cam.far = radius * 2.4;
+      cam.far = 1200;
       cam.updateProjectionMatrix();
       this.sun.shadow.bias = -0.0006;
       this.sun.shadow.normalBias = 0.6;
@@ -185,7 +216,7 @@ export class Environment {
       grass: theme.id === "coast",
       wet: theme.id === "city",
     });
-    map.repeat.set(28, 28);
+    map.repeat.set(140, 140);
     const mat = new THREE.MeshStandardMaterial({
       map,
       vertexColors: true,
@@ -310,6 +341,12 @@ export class Environment {
   update(dt: number, camera: THREE.Camera): void {
     this.time += dt;
     this.sky.position.copy(camera.position);
+    if (this.sun.castShadow) {
+      // Keep the shadow frustum on the player so the ortho box stays small.
+      this.sun.position.copy(camera.position).add(this.sunOffset);
+      this.sun.target.position.copy(camera.position);
+      this.sun.target.updateMatrixWorld();
+    }
     if (this.glow) {
       this.glow.position.copy(camera.position).addScaledVector(this.sunDir, 3200);
     }

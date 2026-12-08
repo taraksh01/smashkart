@@ -56,6 +56,33 @@ export interface KartOptions {
   number: number;
 }
 
+/** Canvas decal carrying the kart's racing number, so the grid reads apart. */
+function liveryMap(number: number, accent: number): THREE.CanvasTexture {
+  const size = 128;
+  const canvas = document.createElement("canvas");
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext("2d");
+  if (ctx) {
+    ctx.clearRect(0, 0, size, size);
+    ctx.beginPath();
+    ctx.arc(size / 2, size / 2, size * 0.4, 0, Math.PI * 2);
+    ctx.fillStyle = `#${accent.toString(16).padStart(6, "0")}`;
+    ctx.fill();
+    ctx.lineWidth = 7;
+    ctx.strokeStyle = "rgba(255,255,255,0.9)";
+    ctx.stroke();
+    ctx.fillStyle = "#0b1018";
+    ctx.font = `bold ${Math.round(size * 0.46)}px system-ui, sans-serif`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(String(number), size / 2, size / 2 + 2);
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
 let sharedTread: THREE.CanvasTexture | null = null;
 function tread(): THREE.CanvasTexture {
   if (!sharedTread) sharedTread = treadMap();
@@ -131,13 +158,13 @@ export class Kart {
 
   private build(opts: KartOptions): void {
     const body = this.keep(
-      new THREE.MeshStandardMaterial({ color: opts.color, metalness: 0.45, roughness: 0.32 }),
+      new THREE.MeshStandardMaterial({ color: opts.color, metalness: 0.22, roughness: 0.4 }),
     );
     const accent = this.keep(
       new THREE.MeshStandardMaterial({ color: opts.accent, metalness: 0.3, roughness: 0.45 }),
     );
     const dark = this.keep(new THREE.MeshStandardMaterial({ color: 0x14171c, metalness: 0.4, roughness: 0.6 }));
-    const chrome = this.keep(new THREE.MeshStandardMaterial({ color: 0xb9c2cc, metalness: 0.9, roughness: 0.22 }));
+    const chrome = this.keep(new THREE.MeshStandardMaterial({ color: 0xb9c2cc, metalness: 0.6, roughness: 0.3 }));
     const glass = this.keep(
       new THREE.MeshStandardMaterial({
         color: 0x0b1018,
@@ -181,7 +208,7 @@ export class Kart {
     torso.rotation.x = 0.16;
     const helmet = new THREE.Mesh(
       this.keep(new THREE.SphereGeometry(0.26, 16, 14)),
-      this.keep(new THREE.MeshStandardMaterial({ color: opts.accent, metalness: 0.35, roughness: 0.35 })),
+      this.keep(new THREE.MeshStandardMaterial({ color: opts.accent, metalness: 0.2, roughness: 0.4 })),
     );
     helmet.position.set(0, 1.14, -0.02);
     helmet.castShadow = opts.shadows;
@@ -199,6 +226,23 @@ export class Kart {
     box(0.12, 0.3, 0.12, dark, 0.55, 0.62, -1.4);
     // Front wing.
     box(1.7, 0.07, 0.36, accent, 0, 0.31, 1.62);
+
+    // Racing number on the rear wing.
+    const livery = this.keep(liveryMap(opts.number, opts.accent));
+    const plateMat = this.keep(
+      new THREE.MeshStandardMaterial({
+        map: livery,
+        transparent: true,
+        roughness: 0.5,
+        metalness: 0.1,
+        polygonOffset: true,
+        polygonOffsetFactor: -2,
+      }),
+    );
+    const plate = new THREE.Mesh(this.keep(new THREE.PlaneGeometry(0.62, 0.62)), plateMat);
+    plate.rotation.x = -Math.PI / 2;
+    plate.position.set(0, 0.824, -1.4);
+    this.chassis.add(plate);
 
     // Exhausts.
     const pipe = this.keep(new THREE.CylinderGeometry(0.08, 0.09, 0.3, 10));
@@ -254,7 +298,7 @@ export class Kart {
     const tyreMat = this.keep(
       new THREE.MeshStandardMaterial({ map: tread(), color: 0x24262c, roughness: 0.95, metalness: 0.05 }),
     );
-    const rimMat = this.keep(new THREE.MeshStandardMaterial({ color: 0xd8dee6, metalness: 0.85, roughness: 0.25 }));
+    const rimMat = this.keep(new THREE.MeshStandardMaterial({ color: 0xd8dee6, metalness: 0.55, roughness: 0.32 }));
     const tyreGeo = this.keep(new THREE.CylinderGeometry(0.45, 0.45, 0.34, 18));
     tyreGeo.rotateZ(Math.PI / 2);
     const rimGeo = this.keep(new THREE.CylinderGeometry(0.24, 0.24, 0.36, 10));

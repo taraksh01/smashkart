@@ -214,7 +214,7 @@ export class Session {
     }
 
     // Atmospheric depth. The theme has always carried fog data; now it's used.
-    view.scene.fog = new THREE.FogExp2(this.theme.fog, this.theme.fogDensity);
+    view.scene.fog = new THREE.FogExp2(this.theme.skyHorizon, this.theme.fogDensity);
 
     this.effects = new Effects(shadows);
     this.projectiles = new Projectiles(

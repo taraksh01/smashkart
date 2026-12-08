@@ -52,7 +52,7 @@ export class Showroom {
       this.group.add(this.env.group);
       this.focus.set(0, 2, 0);
       this.view.setExposure(theme.exposure);
-      this.view.scene.fog = new THREE.FogExp2(theme.fog, theme.fogDensity);
+      this.view.scene.fog = new THREE.FogExp2(theme.skyHorizon, theme.fogDensity);
     } else {
       const def = getTrackDef(sel.trackId);
       const theme = THEMES[def.theme];
@@ -64,7 +64,7 @@ export class Showroom {
       const start = track.samples[0];
       this.focus.set(start.x, start.y + 2.5, start.z);
       this.view.setExposure(theme.exposure);
-      this.view.scene.fog = new THREE.FogExp2(theme.fog, theme.fogDensity);
+      this.view.scene.fog = new THREE.FogExp2(theme.skyHorizon, theme.fogDensity);
     }
     this.ready = true;
   }

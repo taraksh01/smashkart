@@ -22,6 +22,7 @@ export class ChaseCamera {
   private shake = 0;
   private lookBack = 0;
   private readonly focus = new THREE.Vector3();
+  private readonly smoothTarget = new THREE.Vector3();
   private distance: number;
   private height: number;
   private lookAhead: number;
@@ -54,6 +55,7 @@ export class ChaseCamera {
       v.z - fz * this.distance,
     );
     this.camera.lookAt(v.x, kart.groundY + v.y + 1, v.z);
+    this.smoothTarget.set(v.x, kart.groundY + v.y + 1, v.z);
     this.shake = 0;
     this.lookBack = 0;
     this.roll = 0;
@@ -101,7 +103,10 @@ export class ChaseCamera {
       this.lookBack * 0.5,
     );
     this.camera.up.set(0, 1, 0);
-    this.camera.lookAt(this.target);
+    // Ease the aim point too, otherwise the view whips through corners while
+    // the position is already smoothed.
+    this.smoothTarget.lerp(this.target, clamp(dt * 9, 0, 1));
+    this.camera.lookAt(this.smoothTarget);
 
     // Speed FOV and impact shake.
     const targetFov = this.baseFov + speedRatio * 9 + (opts.boost ? 5 : 0);
