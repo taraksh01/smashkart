@@ -20,6 +20,7 @@ export class ChaseCamera {
   private desired = new THREE.Vector3();
   private target = new THREE.Vector3();
   private shake = 0;
+  private shakeClock = 0;
   private lookBack = 0;
   private readonly focus = new THREE.Vector3();
   private readonly smoothTarget = new THREE.Vector3();
@@ -116,12 +117,18 @@ export class ChaseCamera {
     this.roll += ((v.drifting ? -v.driftDir * 0.045 : 0) - this.roll) * clamp(dt * 5, 0, 1);
     this.camera.rotateZ(this.roll);
 
+    // Trauma shake: sum a few incommensurate sines so the jitter feels like
+    // stiff suspension rather than white noise, and fades as trauma decays.
     if (this.shake > 0.001) {
       const s = this.shake;
-      this.camera.position.x += (Math.random() - 0.5) * s * 0.9;
-      this.camera.position.y += (Math.random() - 0.5) * s * 0.7;
-      this.camera.position.z += (Math.random() - 0.5) * s * 0.9;
-      this.camera.rotateZ((Math.random() - 0.5) * s * 0.06);
+      const t = this.shakeClock += dt * 34;
+      const nx = Math.sin(t * 1.31) + Math.sin(t * 2.97 + 1.7) * 0.55;
+      const ny = Math.sin(t * 1.73 + 4.1) + Math.sin(t * 3.41 + 0.6) * 0.55;
+      const nz = Math.sin(t * 2.19 + 2.3) + Math.sin(t * 4.07 + 3.9) * 0.55;
+      this.camera.position.x += nx * s * 0.45;
+      this.camera.position.y += ny * s * 0.35;
+      this.camera.position.z += nz * s * 0.45;
+      this.camera.rotateZ(nx * s * 0.03);
       this.shake = Math.max(0, this.shake - dt * 2.6);
     }
   }
