@@ -115,3 +115,9 @@ test("sanitiseSettings keeps valid values intact", () => {
   assert.equal(s.trackId, "neon-docks");
   assert.equal(s.kartId, "havoc");
 });
+
+test("sanitiseSettings rejects ids that are not in the catalogue", () => {
+  const s = sanitiseSettings({ trackId: "deleted-track", arenaId: "ghost-arena" });
+  assert.equal(s.trackId, DEFAULT_SETTINGS.trackId);
+  assert.equal(s.arenaId, DEFAULT_SETTINGS.arenaId);
+});
