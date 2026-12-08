@@ -6,7 +6,7 @@
 import * as THREE from "three";
 import { createVehicle, type Vehicle } from "../sim/vehicle.ts";
 import { createRacer, type Racer } from "../sim/race.ts";
-import { ITEMS, type ItemId } from "../combat/items.ts";
+import { type ItemId } from "../combat/items.ts";
 import type { AiDriver } from "../ai/driver.ts";
 import { treadMap } from "../render/textures.ts";
 import { clamp } from "../sim/types.ts";
@@ -70,7 +70,6 @@ export class Kart {
   readonly stats: KartStats;
   readonly isPlayer: boolean;
   readonly playerIndex: number;
-  readonly isBot: boolean;
   readonly vehicle: Vehicle;
   readonly racer: Racer;
   readonly group = new THREE.Group();
@@ -118,7 +117,6 @@ export class Kart {
     this.stats = opts.stats;
     this.isPlayer = opts.isPlayer;
     this.playerIndex = opts.playerIndex;
-    this.isBot = opts.isBot;
     this.vehicle = createVehicle(0, 0, 0);
     this.racer = createRacer(opts.id, opts.name, opts.color, { isPlayer: opts.isPlayer, bot: opts.isBot });
     this.build(opts);
@@ -463,5 +461,3 @@ export class Kart {
     this.group.removeFromParent();
   }
 }
-
-export { ITEMS };

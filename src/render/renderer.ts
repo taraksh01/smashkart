@@ -24,8 +24,8 @@ export interface GraphicsOptions {
 export const QUALITY_PRESETS: Record<Quality, GraphicsOptions> = {
   low: { quality: "low", shadows: false, bloom: false, maxPixelRatio: 1, samples: 0, shadowMapSize: 512 },
   medium: { quality: "medium", shadows: true, bloom: true, maxPixelRatio: 1.25, samples: 2, shadowMapSize: 1024 },
-  high: { quality: "high", shadows: true, bloom: true, maxPixelRatio: 1.75, samples: 4, shadowMapSize: 2048 },
-  ultra: { quality: "ultra", shadows: true, bloom: true, maxPixelRatio: 2, samples: 4, shadowMapSize: 4096 },
+  high: { quality: "high", shadows: true, bloom: true, maxPixelRatio: 1.5, samples: 2, shadowMapSize: 2048 },
+  ultra: { quality: "ultra", shadows: true, bloom: true, maxPixelRatio: 1.75, samples: 4, shadowMapSize: 4096 },
 };
 
 export class View {
@@ -62,7 +62,7 @@ export class View {
     this.composer = new EffectComposer(this.renderer, rt);
     this.renderPass = new RenderPass(this.scene, new THREE.PerspectiveCamera());
     this.composer.addPass(this.renderPass);
-    this.bloomPass = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.55, 0.5, 0.85);
+    this.bloomPass = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.55, 0.5, 1.0);
     this.bloomPass.enabled = opts.bloom;
     this.composer.addPass(this.bloomPass);
     this.outputPass = new OutputPass();

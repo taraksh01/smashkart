@@ -7,7 +7,7 @@
 import * as THREE from "three";
 import type { Theme } from "../sim/tracks.ts";
 import type { Track } from "../sim/track.ts";
-import { fbm, groundMap, spriteMap, toTexture } from "../render/textures.ts";
+import { fbm, groundMap, spriteMap } from "../render/textures.ts";
 import { tileNoise } from "../render/textures.ts";
 
 const SKY_VERT = /* glsl */ `
@@ -344,10 +344,18 @@ export class Environment {
       const mesh = o as THREE.Mesh;
       if (mesh.geometry) mesh.geometry.dispose();
       const mat = mesh.material as THREE.Material | THREE.Material[] | undefined;
-      if (Array.isArray(mat)) mat.forEach((x) => x.dispose());
-      else mat?.dispose();
+      if (Array.isArray(mat)) mat.forEach(disposeMaterial);
+      else if (mat) disposeMaterial(mat);
     });
   }
 }
 
-export { toTexture };
+/** Dispose a material and the textures it owns — material.dispose() frees none. */
+function disposeMaterial(m: THREE.Material): void {
+  const slots = m as unknown as Record<string, THREE.Texture | undefined>;
+  for (const key of ["map", "emissiveMap", "normalMap", "roughnessMap", "metalnessMap", "alphaMap", "aoMap"]) {
+    const tex = slots[key];
+    if (tex) tex.dispose();
+  }
+  m.dispose();
+}

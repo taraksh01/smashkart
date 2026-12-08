@@ -73,6 +73,7 @@ export class Effects {
   private skids: THREE.InstancedMesh;
   private skidCursor = 0;
   private skidMatrix = new THREE.Matrix4();
+  private skidScale = new THREE.Vector3(1, 1, 1);
 
   constructor(shadows: boolean) {
     this.positions = new Float32Array(MAX_PARTICLES * 3);
@@ -196,7 +197,8 @@ export class Effects {
   skid(x: number, y: number, z: number, heading: number, width = 1): void {
     const m = this.skidMatrix;
     m.makeRotationY(heading);
-    m.scale(new THREE.Vector3(width, 1, 1));
+    this.skidScale.set(width, 1, 1);
+    m.scale(this.skidScale);
     m.setPosition(x, y + 0.03, z);
     this.skids.setMatrixAt(this.skidCursor, m);
     this.skidCursor = (this.skidCursor + 1) % MAX_SKIDS;
@@ -254,7 +256,9 @@ export class Effects {
 
   dispose(): void {
     this.points.geometry.dispose();
-    (this.points.material as THREE.Material).dispose();
+    const mat = this.points.material as THREE.ShaderMaterial;
+    (mat.uniforms.uMap.value as THREE.Texture | null)?.dispose();
+    mat.dispose();
     this.skids.geometry.dispose();
     (this.skids.material as THREE.Material).dispose();
   }

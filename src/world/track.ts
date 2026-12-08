@@ -7,7 +7,6 @@ import * as THREE from "three";
 import type { Track, TrackSample } from "../sim/track.ts";
 import type { PropKind, Theme } from "../sim/tracks.ts";
 import { Rng } from "../sim/rng.ts";
-import { tileNoise } from "../render/textures.ts";
 import {
   asphaltMap,
   bannerMap,
@@ -109,29 +108,29 @@ export function buildTrackWorld(
   // --- Road, kerbs, run-off -------------------------------------------------
   const roadTex = keep(asphaltMap(track.def.roadColor));
   roadTex.repeat.set(1, 1);
-  const roadMat = new THREE.MeshStandardMaterial({
+  const roadMat = keep(new THREE.MeshStandardMaterial({
     map: roadTex,
     roughness: theme.id === "city" ? 0.42 : 0.92,
     metalness: theme.id === "city" ? 0.14 : 0.02,
     color: 0xffffff,
-  });
-  const road = new THREE.Mesh(buildRibbon(samples, (s) => s.width, (s) => -s.width, () => 0.02, () => 0.02, 9), roadMat);
+  }));
+  const road = new THREE.Mesh(keep(buildRibbon(samples, (s) => s.width, (s) => -s.width, () => 0.02, () => 0.02, 9)), roadMat);
   road.receiveShadow = shadows;
   road.name = "road";
   group.add(road);
 
   const kerbTex = keep(stripeMap(theme.kerb1, theme.kerb2, 2));
   kerbTex.repeat.set(1, 1);
-  const kerbMat = new THREE.MeshStandardMaterial({
+  const kerbMat = keep(new THREE.MeshStandardMaterial({
     map: kerbTex,
     roughness: 0.7,
-  });
+  }));
   const kerbL = new THREE.Mesh(
-    buildRibbon(samples, (s) => s.width + 1.7, (s) => s.width, () => 0.0, () => 0.05, 1.6),
+    keep(buildRibbon(samples, (s) => s.width + 1.7, (s) => s.width, () => 0.0, () => 0.05, 1.6)),
     kerbMat,
   );
   const kerbR = new THREE.Mesh(
-    buildRibbon(samples, (s) => -s.width, (s) => -s.width - 1.7, () => 0.05, () => 0.0, 1.6),
+    keep(buildRibbon(samples, (s) => -s.width, (s) => -s.width - 1.7, () => 0.05, () => 0.0, 1.6)),
     kerbMat,
   );
   kerbL.receiveShadow = shadows;
@@ -146,16 +145,16 @@ export function buildTrackWorld(
     }),
   );
   apronTex.repeat.set(6, 6);
-  const apronMat = new THREE.MeshStandardMaterial({
+  const apronMat = keep(new THREE.MeshStandardMaterial({
     map: apronTex,
     roughness: 0.98,
-  });
+  }));
   const apronL = new THREE.Mesh(
-    buildRibbon(samples, (s) => s.width + 11, (s) => s.width + 1.7, () => -0.5, () => -0.02, 6),
+    keep(buildRibbon(samples, (s) => s.width + 11, (s) => s.width + 1.7, () => -0.5, () => -0.02, 6)),
     apronMat,
   );
   const apronR = new THREE.Mesh(
-    buildRibbon(samples, (s) => -s.width - 1.7, (s) => -s.width - 11, () => -0.02, () => -0.5, 6),
+    keep(buildRibbon(samples, (s) => -s.width - 1.7, (s) => -s.width - 11, () => -0.02, () => -0.5, 6)),
     apronMat,
   );
   apronL.receiveShadow = shadows;
@@ -166,7 +165,7 @@ export function buildTrackWorld(
   const step = Math.max(1, Math.round(4.4 / track.spacing));
   const perSide = Math.ceil(samples.length / step);
   const barrierGeo = keep(new THREE.BoxGeometry(0.34, 0.78, 4.6));
-  const barrierMat = new THREE.MeshStandardMaterial({ roughness: 0.55, metalness: 0.08, vertexColors: false });
+  const barrierMat = keep(new THREE.MeshStandardMaterial({ roughness: 0.55, metalness: 0.08, vertexColors: false }));
   const barrierCount = perSide * 2;
   const barriers = new THREE.InstancedMesh(barrierGeo, barrierMat, barrierCount);
   const m4 = new THREE.Matrix4();
@@ -197,13 +196,13 @@ export function buildTrackWorld(
 
   // --- Boost pads -----------------------------------------------------------
   const boostTex = keep(chevronMap(0x2fd8bb));
-  const boostMat = new THREE.MeshBasicMaterial({
+  const boostMat = keep(new THREE.MeshBasicMaterial({
     map: boostTex,
     transparent: true,
     depthWrite: false,
     blending: THREE.AdditiveBlending,
     side: THREE.DoubleSide,
-  });
+  }));
   const padGeo = keep(new THREE.PlaneGeometry(1, 1));
   const pads: THREE.Mesh[] = [];
   for (const pad of track.boostPads) {
@@ -218,7 +217,7 @@ export function buildTrackWorld(
   }
 
   // --- Ramps ----------------------------------------------------------------
-  const rampMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(theme.wallAccent), roughness: 0.6, metalness: 0.1 });
+  const rampMat = keep(new THREE.MeshStandardMaterial({ color: new THREE.Color(theme.wallAccent), roughness: 0.6, metalness: 0.1 }));
   const rampGeo = keep(makeWedge(10, 1.9, 7));
   for (const ramp of track.ramps) {
     const mesh = new THREE.Mesh(rampGeo, rampMat);
@@ -233,7 +232,7 @@ export function buildTrackWorld(
   const startSample = samples[0];
   const lineTex = keep(checkerMap(0xf4f7fa, 0x121417, 8));
   lineTex.repeat.set(Math.max(2, Math.round(startSample.width * 2 / 2.2)), 2);
-  const lineMat = new THREE.MeshStandardMaterial({ map: lineTex, roughness: 0.8 });
+  const lineMat = keep(new THREE.MeshStandardMaterial({ map: lineTex, roughness: 0.8 }));
   const lineGeo = keep(new THREE.PlaneGeometry(startSample.width * 2, 4.4, 1, 1));
   lineGeo.rotateX(-Math.PI / 2);
   const startLine = new THREE.Mesh(lineGeo, lineMat);
@@ -243,9 +242,9 @@ export function buildTrackWorld(
   group.add(startLine);
 
   const gantry = new THREE.Group();
-  const postMat = new THREE.MeshStandardMaterial({ color: 0x1b2028, roughness: 0.4, metalness: 0.5 });
+  const postMat = keep(new THREE.MeshStandardMaterial({ color: 0x1b2028, roughness: 0.4, metalness: 0.5 }));
   const beamTex = keep(bannerMap(0, 1024, 192));
-  const beamMat = new THREE.MeshStandardMaterial({ map: beamTex, roughness: 0.5, emissive: new THREE.Color(0x222222), emissiveIntensity: 0.25 });
+  const beamMat = keep(new THREE.MeshStandardMaterial({ map: beamTex, roughness: 0.5, emissive: new THREE.Color(0x222222), emissiveIntensity: 0.25 }));
   const halfW = startSample.width + 4;
   const postGeo = keep(new THREE.BoxGeometry(1.1, 9, 1.1));
   const postL = new THREE.Mesh(postGeo, postMat);
@@ -287,11 +286,11 @@ export function buildTrackWorld(
     const tex = keep(bannerMap(i + 1));
     const panel = new THREE.Mesh(
       keep(new THREE.PlaneGeometry(13, 4.6)),
-      new THREE.MeshStandardMaterial({ map: tex, roughness: 0.6, side: THREE.DoubleSide }),
+      keep(new THREE.MeshStandardMaterial({ map: tex, roughness: 0.6, side: THREE.DoubleSide })),
     );
     panel.position.y = 4.4;
     const legGeo = keep(new THREE.BoxGeometry(0.4, 4.4, 0.4));
-    const legMat = new THREE.MeshStandardMaterial({ color: 0x2a2f38, roughness: 0.7 });
+    const legMat = keep(new THREE.MeshStandardMaterial({ color: 0x2a2f38, roughness: 0.7 }));
     const legA = new THREE.Mesh(legGeo, legMat);
     legA.position.set(-4.6, 2.2, 0);
     const legB = new THREE.Mesh(legGeo, legMat);
@@ -522,5 +521,3 @@ function propParts(kind: PropKind, mat: SceneryMats, keep: <T extends { dispose(
       ];
   }
 }
-
-export { tileNoise };

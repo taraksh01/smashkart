@@ -419,6 +419,8 @@ class EngineVoice {
   private pan: StereoPannerNode;
   private tyreGain: GainNode;
   private driftGain: GainNode;
+  private noiseA: AudioBufferSourceNode | null = null;
+  private noiseB: AudioBufferSourceNode | null = null;
 
   constructor(ctx: AudioContext, destination: AudioNode, noise: AudioBuffer | null) {
     this.oscA = ctx.createOscillator();
@@ -452,6 +454,7 @@ class EngineVoice {
       this.tyreGain.gain.value = 0;
       src.connect(bp).connect(this.tyreGain).connect(this.pan);
       src.start();
+      this.noiseA = src;
 
       const src2 = ctx.createBufferSource();
       src2.buffer = noise;
@@ -464,6 +467,7 @@ class EngineVoice {
       this.driftGain.gain.value = 0;
       src2.connect(bp2).connect(this.driftGain).connect(this.pan);
       src2.start();
+      this.noiseB = src2;
     } else {
       this.tyreGain = ctx.createGain();
       this.driftGain = ctx.createGain();
@@ -505,11 +509,19 @@ class EngineVoice {
       this.oscA.stop();
       this.oscB.stop();
       this.sub.stop();
+      // Looping noise sources never stop on their own — they would leak a
+      // permanent node per kart per session.
+      this.noiseA?.stop();
+      this.noiseB?.stop();
     } catch {
       /* already stopped */
     }
+    this.noiseA?.disconnect();
+    this.noiseB?.disconnect();
     this.gain.disconnect();
     this.pan.disconnect();
     this.filter.disconnect();
+    this.tyreGain.disconnect();
+    this.driftGain.disconnect();
   }
 }

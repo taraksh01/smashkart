@@ -21,6 +21,7 @@ export class ChaseCamera {
   private target = new THREE.Vector3();
   private shake = 0;
   private lookBack = 0;
+  private readonly focus = new THREE.Vector3();
   private distance: number;
   private height: number;
   private lookAhead: number;
@@ -96,7 +97,7 @@ export class ChaseCamera {
       v.z + Math.cos(v.heading) * this.lookAhead * facing,
     );
     this.target.lerp(
-      new THREE.Vector3(v.x, groundY + v.y + 1.1, v.z),
+      this.focus.set(v.x, groundY + v.y + 1.1, v.z),
       this.lookBack * 0.5,
     );
     this.camera.up.set(0, 1, 0);

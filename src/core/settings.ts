@@ -1,6 +1,7 @@
 /** Player-facing options, persisted in localStorage. */
 
 import type { Quality } from "../render/renderer.ts";
+import { ARENAS, TRACKS } from "../sim/tracks.ts";
 
 export type Difficulty = "easy" | "normal" | "hard" | "insane";
 
@@ -78,8 +79,8 @@ export function sanitiseSettings(raw: unknown): Settings {
     cameraShake: bool(p.cameraShake, DEFAULT_SETTINGS.cameraShake),
     minimap: bool(p.minimap, DEFAULT_SETTINGS.minimap),
     laps: LAP_VALUES.includes(p.laps as number) ? (p.laps as number) : DEFAULT_SETTINGS.laps,
-    trackId: str(p.trackId, DEFAULT_SETTINGS.trackId),
-    arenaId: str(p.arenaId, DEFAULT_SETTINGS.arenaId),
+    trackId: TRACKS.some((t) => t.id === p.trackId) ? (p.trackId as string) : DEFAULT_SETTINGS.trackId,
+    arenaId: ARENAS.some((a) => a.id === p.arenaId) ? (p.arenaId as string) : DEFAULT_SETTINGS.arenaId,
     kartId: str(p.kartId, DEFAULT_SETTINGS.kartId),
   };
 }

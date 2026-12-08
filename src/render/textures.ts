@@ -319,5 +319,3 @@ export function bannerMap(index: number, w = 512, h = 128): THREE.CanvasTexture 
   tex.anisotropy = MAX_ANISO;
   return tex;
 }
-
-export { css, shade };

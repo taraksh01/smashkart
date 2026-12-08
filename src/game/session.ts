@@ -1104,11 +1104,6 @@ export class Session {
     }
   }
 
-  /** Human-controlled karts, in player order. */
-  get playerKarts(): Kart[] {
-    return this.playerList;
-  }
-
   /** Camera impact shake toggle, applied live from the options. */
   setCameraShake(on: boolean): void {
     for (const cam of this.cameras) cam.shakeEnabled = on;

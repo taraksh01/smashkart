@@ -36,7 +36,6 @@ export class HealthBars {
         map: texture,
         transparent: true,
         depthWrite: false,
-        depthTest: false,
       });
       const sprite = new THREE.Sprite(material);
       sprite.scale.set(1.9, 0.42, 1);
