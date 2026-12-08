@@ -130,9 +130,14 @@ export class HudView {
     }
 
     const leader = state.standings[0];
-    this.leader.textContent = leader
-      ? `${leader.position}. ${leader.name}${leader.isPlayer ? " (you)" : ""}`
-      : state.objective;
+    if (state.minimap.arena) {
+      const alive = state.minimap.karts.filter((k) => k.alive).length;
+      this.leader.textContent = `${alive} kart${alive === 1 ? "" : "s"} left`;
+    } else {
+      this.leader.textContent = leader
+        ? `${leader.position}. ${leader.name}${leader.isPlayer ? " (you)" : ""}`
+        : state.objective;
+    }
   }
 
   private renderPlayer(nodes: PlayerNodes, kart: HudKart, state: HudState, index: number, dt: number): void {
@@ -143,7 +148,7 @@ export class HudView {
     nodes.speed.textContent = String(Math.round(kart.speedKmh));
 
     nodes.time.textContent = formatTime(state.raceTime);
-    nodes.lapDelta.textContent = this.lapDeltaText(kart, state);
+    nodes.lapDelta.textContent = this.lapDeltaText(kart, state, index);
 
     const hpFrac = Math.max(0, kart.hp / kart.maxHp);
     nodes.hp.style.width = `${(hpFrac * 100).toFixed(1)}%`;
@@ -166,7 +171,7 @@ export class HudView {
       this.itemPop[index] = 0.35;
     }
     if (this.itemPop[index] > 0) this.itemPop[index] = Math.max(0, this.itemPop[index] - dt);
-    this.renderItem(nodes, kart);
+    this.renderItem(nodes, kart, index);
 
     // Centre text for the player's own lap/split info.
     nodes.center.textContent = kart.finished ? "Finished" : "";
@@ -175,7 +180,7 @@ export class HudView {
     this.renderMinimap(nodes, state);
   }
 
-  private lapDeltaText(kart: HudKart, state: HudState): string {
+  private lapDeltaText(kart: HudKart, state: HudState, index: number): string {
     if (Number.isFinite(kart.lastLap)) {
       if (Number.isFinite(kart.bestLap) && Math.abs(kart.bestLap - kart.lastLap) > 1e-3) {
         const d = kart.lastLap - kart.bestLap;
@@ -183,11 +188,14 @@ export class HudView {
       }
       return "BEST";
     }
-    if (kart.position > 1 && state.gapMeters > 0) return `+${Math.round(state.gapMeters)}m`;
+    const gap = state.gaps[index] ?? 0;
+    if (kart.position > 1 && gap > 0) {
+      return gap >= 1000 ? `${(gap / 1000).toFixed(1)}km back` : `${Math.round(gap)}m back`;
+    }
     return kart.position === 1 ? "LEAD" : "";
   }
 
-  private renderItem(nodes: PlayerNodes, kart: HudKart): void {
+  private renderItem(nodes: PlayerNodes, kart: HudKart, index: number): void {
     const ctx = nodes.itemCtx;
     const size = nodes.item.width;
     ctx.clearRect(0, 0, size, size);
@@ -203,7 +211,7 @@ export class HudView {
       nodes.itemName.textContent = "Rolling…";
       return;
     }
-    const pop = 1 + Math.sin(Math.min(1, this.itemPop[0]) * Math.PI) * 0.18;
+    const pop = 1 + Math.sin(Math.min(1, this.itemPop[index]) * Math.PI) * 0.18;
     ctx.save();
     ctx.translate(size / 2, size / 2);
     ctx.scale(pop, pop);

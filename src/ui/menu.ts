@@ -54,8 +54,8 @@ export class MenuView {
     difficulty: "normal" as Difficulty,
     kartIds: ["bolt", "wasabi"],
   };
-  private resultsCta = "Race again";
   private backTarget: ScreenName = "menu";
+  private listeners: { type: string; fn: EventListener }[] = [];
 
   constructor(cb: MenuCallbacks) {
     this.cb = cb;
@@ -68,12 +68,49 @@ export class MenuView {
       if ((e.target as HTMLElement)?.closest("button")) this.cb.onHover();
     }, true);
 
+    const onKeyNav = ((e: KeyboardEvent) => this.onArrowNav(e)) as EventListener;
+    document.addEventListener("keydown", onKeyNav);
+    this.listeners.push({ type: "keydown", fn: onKeyNav });
+
     this.buildDifficulty();
     this.buildLaps();
     this.buildOptions();
     this.renderTrackCards();
     this.renderKartCards();
     this.renderWeaponList();
+  }
+
+  private static readonly NAV_SCREENS: ReadonlySet<ScreenName> = new Set([
+    "menu",
+    "setup",
+    "pause",
+    "results",
+    "options",
+    "help",
+  ]);
+
+  /** Arrow keys move focus between buttons on any non-race screen. */
+  private onArrowNav(e: KeyboardEvent): void {
+    if (!MenuView.NAV_SCREENS.has(this.current)) return;
+    const step =
+      e.key === "ArrowDown" || e.key === "ArrowRight" ? 1 : e.key === "ArrowUp" || e.key === "ArrowLeft" ? -1 : 0;
+    if (step === 0) return;
+    const screen = this.screens.get(this.current);
+    if (!screen) return;
+    const items = Array.from(screen.querySelectorAll<HTMLElement>("button:not([disabled])")).filter(
+      (n) => n.offsetParent !== null,
+    );
+    if (items.length === 0) return;
+    e.preventDefault();
+    const idx = items.indexOf(document.activeElement as HTMLElement);
+    const next = idx < 0 ? (step > 0 ? 0 : items.length - 1) : (idx + step + items.length) % items.length;
+    items[next].focus({ preventScroll: true });
+    this.cb.onHover();
+  }
+
+  dispose(): void {
+    for (const l of this.listeners) document.removeEventListener(l.type, l.fn);
+    this.listeners = [];
   }
 
   private onClick(e: MouseEvent): void {
@@ -123,6 +160,7 @@ export class MenuView {
         this.cb.onResume();
         break;
       case "restart":
+        if (this.current === "pause" && !window.confirm("Restart the race? Current progress will be lost.")) break;
         this.cb.onRestart();
         break;
       case "quit":
@@ -161,13 +199,6 @@ export class MenuView {
 
   hideAll(): void {
     for (const s of this.screens.values()) s.classList.remove("is-open");
-  }
-
-  setLoadingProgress(fraction: number, text: string): void {
-    const fill = document.getElementById("loadbar-fill");
-    const label = document.getElementById("loadbar-text");
-    if (fill) fill.style.width = `${Math.round(fraction * 100)}%`;
-    if (label && text) label.textContent = text;
   }
 
   // --- setup ---------------------------------------------------------------
@@ -493,15 +524,25 @@ export class MenuView {
   showResults(
     title: string,
     standings: HudStanding[],
-    options: { cta?: string; secondary?: string; ctaAction?: "again" | "next"; scoreLabel?: string; hideLaps?: boolean } = {},
+    options: {
+      cta?: string;
+      secondary?: string;
+      ctaAction?: "again" | "next";
+      scoreLabel?: string;
+      hideLaps?: boolean;
+      /** Championship summary: only positions, names and points. */
+      championship?: boolean;
+    } = {},
   ): void {
     el("results-title").textContent = title;
     const scoreLabel = options.scoreLabel ?? "Hits";
-    const lapsHead = options.hideLaps ? "" : "<th>Laps</th>";
+    const lapsHead = options.hideLaps || options.championship ? "" : "<th>Laps</th>";
+    const raceHeads = options.championship ? "" : "<th>Best lap</th><th>Condition</th>";
+    const timeHead = options.championship ? "" : "<th>Time</th>";
     const table = el("results-table");
     table.innerHTML = `
       <thead><tr>
-        <th>Pos</th><th>Kart</th>${lapsHead}<th>Best lap</th><th>Condition</th><th>${scoreLabel}</th><th>Time</th>
+        <th>Pos</th><th>Kart</th>${lapsHead}${raceHeads}<th>${scoreLabel}</th>${timeHead}
       </tr></thead>`;
     const tbody = document.createElement("tbody");
     for (const row of standings) {
@@ -509,23 +550,25 @@ export class MenuView {
       if (row.isPlayer) tr.className = "is-you";
       if (row.position === 1) tr.classList.add("p1");
       const condition = row.eliminated ? "Out" : `${Math.round(row.hp)}%`;
-      const lapsCell = options.hideLaps ? "" : `<td>${row.eliminated ? "—" : `${row.lap}/${row.totalLaps}`}</td>`;
+      const lapsCell = lapsHead ? `<td>${row.eliminated ? "—" : `${row.lap}/${row.totalLaps}`}</td>` : "";
+      const raceCells = options.championship
+        ? ""
+        : `<td>${Number.isFinite(row.bestLap) ? formatTime(row.bestLap) : "—"}</td><td>${condition}</td>`;
+      const timeCell = options.championship ? "" : `<td>${row.finished ? formatTime(row.time) : "—"}</td>`;
       tr.innerHTML = `
         <td>${row.position}</td>
         <td><span class="swatch" style="background:#${row.color.toString(16).padStart(6, "0")}"></span>${row.name}</td>
         ${lapsCell}
-        <td>${Number.isFinite(row.bestLap) ? formatTime(row.bestLap) : "—"}</td>
-        <td>${condition}</td>
+        ${raceCells}
         <td>${row.hits}</td>
-        <td>${row.finished ? formatTime(row.time) : "—"}</td>`;
+        ${timeCell}`;
       tbody.appendChild(tr);
     }
     table.appendChild(tbody);
 
     const cta = el("results").querySelector<HTMLElement>('[data-action="again"]');
     if (cta) {
-      this.resultsCta = options.cta ?? "Race again";
-      cta.textContent = this.resultsCta;
+      cta.textContent = options.cta ?? "Race again";
       cta.dataset.action = options.ctaAction ?? "again";
     }
     const secondary = el("results").querySelector<HTMLElement>('[data-action="quit"]');

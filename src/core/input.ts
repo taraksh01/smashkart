@@ -10,6 +10,10 @@ export interface FrameInput {
   pause: boolean;
   mute: boolean;
   restart: boolean;
+  /** Player 1 holding the look-back control. */
+  lookBack: boolean;
+  /** Player 1 pressed the horn. */
+  horn: boolean;
 }
 
 type Action = "up" | "down" | "left" | "right" | "drift" | "item";
@@ -181,6 +185,8 @@ export class InputManager {
       pause: this.wasPressed("Escape") || pads.some((p) => p?.buttons[9]?.pressed),
       mute: this.wasPressed("KeyM"),
       restart: this.wasPressed("KeyR"),
+      lookBack: this.isDown("KeyQ"),
+      horn: this.wasPressed("KeyE"),
     };
 
     this.pressed.clear();

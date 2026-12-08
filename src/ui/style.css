@@ -550,6 +550,10 @@ body {
   gap: 1px;
   font-weight: 700;
   line-height: 1;
+  /* A solid backing plate keeps the gold readable over a bright sky. */
+  padding: 4px 10px 6px;
+  border-radius: 12px;
+  background: rgba(8, 12, 18, 0.45);
 }
 
 .hud-pos .v {
@@ -641,6 +645,9 @@ body {
   align-items: baseline;
   gap: 5px;
   justify-self: end;
+  padding: 2px 10px 4px;
+  border-radius: 12px;
+  background: rgba(8, 12, 18, 0.4);
 }
 
 .hud-speed .v {
@@ -653,6 +660,21 @@ body {
 .hud-speed .k {
   font-size: 12px;
   color: var(--ink-dim);
+}
+
+.mute-badge {
+  position: fixed;
+  top: 16px;
+  right: 18px;
+  z-index: 70;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgba(8, 12, 18, 0.72);
+  border: 1px solid var(--edge);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
 }
 
 .hud-msg {

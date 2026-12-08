@@ -112,7 +112,9 @@ export class Game {
 
     if (frame.mute) {
       const muted = this.audio.toggleMute();
-      void muted;
+      const badge = document.getElementById("mute-badge");
+      if (badge) badge.hidden = !muted;
+      this.audio.play("tick");
     }
 
     if (this.session) {
@@ -125,7 +127,12 @@ export class Game {
         this.setPaused(true);
         return;
       }
-      if (frame.restart) this.restartSession();
+      if (frame.restart) {
+        if (window.confirm("Restart the race? Current progress will be lost.")) this.restartSession();
+      }
+
+      this.session.lookBack = frame.lookBack;
+      if (frame.horn) this.session.horn();
 
       const state = this.session.update(dt, frame.players);
       this.hud.update(state, dt);
@@ -256,9 +263,18 @@ export class Game {
 
   private onAgain(): void {
     if (this.gp) {
-      // "Again" on the championship screen starts a fresh Grand Prix.
-      this.gp = null;
-      this.quitToMenu();
+      // "New Grand Prix" starts a fresh cup from race one.
+      const players = this.session?.config.players ?? 1;
+      const kartIds = this.session?.config.kartIds ?? [this.settings.kartId];
+      this.start({
+        mode: "gp",
+        trackId: this.settings.trackId,
+        arenaId: this.settings.arenaId,
+        laps: this.settings.laps,
+        difficulty: this.settings.difficulty,
+        players,
+        kartIds,
+      });
       return;
     }
     this.restartSession();
@@ -287,12 +303,16 @@ export class Game {
     const config = this.session.config;
 
     // Record personal bests on solo circuits.
+    let newBest = false;
     if (config.mode === "quick" || config.mode === "time" || config.mode === "gp") {
       const player = standings.find((s) => s.isPlayer);
       if (player) {
         const best = player.bestLap;
         const race = player.finished ? player.time : Infinity;
-        if (Number.isFinite(best)) recordBest(config.trackId, best, race);
+        if (Number.isFinite(best)) {
+          const improved = recordBest(config.trackId, best, race);
+          newBest = improved.race || improved.lap;
+        }
         this.refreshBestNote();
       }
     }
@@ -321,24 +341,29 @@ export class Game {
           cta: "New Grand Prix",
           ctaAction: "again",
           scoreLabel: "Points",
+          championship: true,
         });
       } else {
         const player = standings.find((s) => s.isPlayer);
-        this.menu.showResults(`Race ${this.gp.index + 1} of ${this.gp.races.length} — you finished P${player?.position ?? 1}`, standings, {
+        // Show the points earned this round rather than raw hit counts.
+        const scored = standings.map((row) => ({ ...row, hits: GP_POINTS[row.position - 1] ?? 0 }));
+        this.menu.showResults(`Race ${this.gp.index + 1} of ${this.gp.races.length} — you finished P${player?.position ?? 1}`, scored, {
           cta: "Next race",
           ctaAction: "next",
+          scoreLabel: "Points",
         });
       }
       return;
     }
 
     const player = standings.find((s) => s.isPlayer);
-    const title =
+    const base =
       config.mode === "time"
         ? "Time trial complete"
         : player?.position === 1
           ? "You win!"
           : `You finished P${player?.position ?? 1}`;
+    const title = newBest ? `${base} — NEW BEST!` : base;
     this.menu.showResults(title, standings, { cta: "Race again", ctaAction: "again" });
   }
 
@@ -380,6 +405,7 @@ export class Game {
     this.showroom.dispose();
     this.view.dispose();
     this.input.dispose();
+    this.menu.dispose();
     this.audio.dispose();
     if ((window as unknown as { __game?: Game }).__game === this) {
       delete (window as unknown as { __game?: Game }).__game;

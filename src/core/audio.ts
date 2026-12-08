@@ -23,7 +23,8 @@ export type SfxName =
   | "select"
   | "back"
   | "bump"
-  | "tick";
+  | "tick"
+  | "horn";
 
 export type MusicMood = "menu" | "race" | "battle" | "results";
 
@@ -249,6 +250,10 @@ export class AudioEngine {
         break;
       case "tick":
         this.tone({ freq: 1800, duration: 0.03, type: "square", gain: 0.06 });
+        break;
+      case "horn":
+        this.tone({ freq: 440, duration: 0.34, type: "square", gain: 0.16 });
+        this.tone({ freq: 554, duration: 0.34, type: "square", gain: 0.12 });
         break;
     }
   }

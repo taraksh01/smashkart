@@ -111,7 +111,8 @@ export interface HudState {
   standings: HudStanding[];
   message: string | null;
   messageTone: "neutral" | "good" | "bad" | "big";
-  gapMeters: number;
+  /** Metres behind the leader, one entry per local player. */
+  gaps: number[];
   objective: string;
   minimap: HudMinimap;
   results: HudStanding[] | null;
@@ -146,6 +147,9 @@ export class Session {
   /** Seconds since the lights went out — used for lap and finish times. */
   raceTime = 0;
   countdown: number;
+
+  /** Player 1 is holding look-back (the chase camera flips to the front). */
+  lookBack = false;
 
   private view: View;
   private audio: AudioEngine;
@@ -421,7 +425,7 @@ export class Session {
 
     for (let i = 0; i < this.cameras.length; i++) {
       const kart = this.playerList[i] ?? this.karts[0];
-      if (kart) this.cameras[i].update(step, kart, { boost: kart.vehicle.boostTime > 0 });
+      if (kart) this.cameras[i].update(step, kart, { boost: kart.vehicle.boostTime > 0, lookBack: i === 0 && this.lookBack });
     }
 
     this.updateAudio();
@@ -441,6 +445,7 @@ export class Session {
     const id = rollItem(this.rng, kart.racer.position, this.karts.length);
     kart.giveItem(id);
     this.audio.play("pickup");
+    if (kart.isPlayer) this.audio.play("roulette");
     this.effects.burst(kart.vehicle.x, kart.groundY + 1.2, kart.vehicle.z, {
       count: 14,
       color: ITEMS[id].color,
@@ -719,6 +724,11 @@ export class Session {
   // -------------------------------------------------------------------------
   // Weapons
   // -------------------------------------------------------------------------
+
+  /** A friendly blast — pure flavour, but it makes the kart feel alive. */
+  horn(): void {
+    this.audio.play("horn");
+  }
 
   private useItem(kart: Kart): void {
     const id = kart.item;
@@ -1047,8 +1057,10 @@ export class Session {
       standings.sort((a, b) => a.position - b.position);
     }
 
-    const player = this.playerList[0];
-    const gapMeters = player && this.track ? (this.results ? 0 : player.racer.position === 1 ? 0 : this.leaderDistance() - player.racer.distance) : 0;
+    const gaps = this.playerList.map((p) => {
+      if (!p || !this.track || this.results || p.racer.position === 1) return 0;
+      return Math.max(0, this.leaderDistance() - p.racer.distance);
+    });
 
     return {
       phase: this.phase,
@@ -1058,7 +1070,7 @@ export class Session {
       standings,
       message: this.message,
       messageTone: this.messageTone,
-      gapMeters,
+      gaps,
       objective: this.objective(),
       minimap: {
         points: this.minimapPoints,
