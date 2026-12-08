@@ -44,8 +44,13 @@ export class HudView {
   private lastItems: (string | null)[] = [null, null];
   private itemPop: number[] = [0, 0];
   private msgShown = "";
+  private vignette: HTMLElement;
 
   constructor() {
+    this.vignette = document.createElement("div");
+    this.vignette.className = "damage-vignette";
+    document.body.appendChild(this.vignette);
+
     this.players = [
       {
         root: pick("hud-p1"),
@@ -93,13 +98,16 @@ export class HudView {
 
   update(state: HudState, dt: number): void {
     let index = 0;
+    let flash = 0;
     for (const kart of state.karts) {
       if (!kart.isPlayer) continue;
       const nodes = this.players[index];
       if (!nodes) break;
+      flash = Math.max(flash, kart.hitFlash);
       this.renderPlayer(nodes, kart, state, index, dt);
       index++;
     }
+    this.vignette.style.opacity = String(Math.min(0.92, flash * 2.2));
 
     const text = state.message ?? "";
     if (text !== this.msgShown) {

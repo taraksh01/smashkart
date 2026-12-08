@@ -23,6 +23,7 @@ import { Effects } from "../entities/effects.ts";
 import { AiDriver, buildRacingLine } from "../ai/driver.ts";
 import { ITEMS, rollItem, type ItemId } from "../combat/items.ts";
 import { ChaseCamera } from "./camera.ts";
+import { HealthBars } from "./healthbars.ts";
 import type { AudioEngine } from "../core/audio.ts";
 
 export type GameMode = "gp" | "quick" | "time" | "arena" | "split";
@@ -70,6 +71,8 @@ export interface HudKart {
   bestLap: number;
   lastLap: number;
   hits: number;
+  /** Seconds of damage flash left, used by the HUD vignette. */
+  hitFlash: number;
 }
 
 export interface HudStanding {
@@ -151,6 +154,7 @@ export class Session {
   private projectiles: Projectiles;
   private pickups: Pickups;
   private cameras: ChaseCamera[] = [];
+  private healthBars: HealthBars;
   private rng: Rng;
   private params = new Map<number, VehicleParams>();
   private minimapPoints: { x: number; z: number }[] = [];
@@ -208,6 +212,9 @@ export class Session {
     view.scene.add(this.projectiles.group);
 
     this.buildKarts();
+
+    this.healthBars = new HealthBars(this.karts);
+    view.scene.add(this.healthBars.group);
 
     this.pickups = new Pickups(isArena ? this.arena!.itemSpots : this.trackPickupSpots(), shadows);
     view.scene.add(this.pickups.group);
@@ -341,6 +348,7 @@ export class Session {
       if (after !== before && after >= 1 && after <= 3 && after < this.countdownBeep) {
         this.countdownBeep = after;
         this.audio.play("countdown");
+        this.setMessage(String(after), 0.85, "big");
       }
       if (this.countdown <= 0) {
         this.phase = "racing";
@@ -406,6 +414,7 @@ export class Session {
     }
 
     this.updateAudio();
+    if (this.cameras[0]) this.healthBars.update(this.karts, this.phase !== "finished", this.cameras[0].camera);
     if (racing && !isArena) this.checkRaceEnd(step);
     if (racing && isArena) this.checkArenaEnd(step);
 
@@ -960,6 +969,7 @@ export class Session {
       bestLap: k.racer.bestLap,
       lastLap: k.racer.lapTimes.length > 0 ? k.racer.lapTimes[k.racer.lapTimes.length - 1] : Infinity,
       hits: k.score,
+      hitFlash: k.hitFlash,
     };
   }
 
@@ -1099,6 +1109,8 @@ export class Session {
     this.view.scene.remove(this.projectiles.group);
     this.effects.dispose();
     this.view.scene.remove(this.effects.group);
+    this.healthBars.dispose();
+    this.view.scene.remove(this.healthBars.group);
     if (this.world) {
       this.view.scene.remove(this.world.group);
       this.world.dispose();
