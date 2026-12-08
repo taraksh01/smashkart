@@ -19,4 +19,9 @@ window.addEventListener("unhandledrejection", (e) => window.__kartErrors.push(`u
 const canvas = document.getElementById("game");
 if (!(canvas instanceof HTMLCanvasElement)) throw new Error("Missing #game canvas");
 
-new Game(canvas);
+const game = new Game(canvas);
+
+// Clean up on hot reload so we never stack a second render loop or audio graph.
+if (import.meta.hot) {
+  import.meta.hot.dispose(() => game.dispose());
+}

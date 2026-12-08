@@ -6,10 +6,39 @@
 
 import * as THREE from "three";
 import type { ArenaDef } from "../sim/tracks.ts";
+import { getTrackDef } from "../sim/tracks.ts";
 import type { Theme } from "../sim/tracks.ts";
+import type { TrackDef } from "../sim/track.ts";
 import { asphaltMap, crateMap, groundMap, stripeMap } from "../render/textures.ts";
 import type { Kart } from "../entities/kart.ts";
 import { clamp } from "../sim/types.ts";
+
+/**
+ * A synthetic near-rectangular loop whose bounds give an arena its sky, sun and
+ * terrain. The road itself is never driven — only the environment uses it.
+ */
+export function arenaSkyShell(halfX: number, halfZ: number): TrackDef {
+  const base = getTrackDef("sunset-bay");
+  return {
+    ...base,
+    id: "arena-shell",
+    width: 40,
+    shape: {
+      ...base.shape,
+      rx: halfX * 1.3,
+      rz: halfZ * 1.3,
+      points: 10,
+      harmonics: [{ k: 2, a: 0.05, phase: 0 }],
+      elevation: [],
+      yScale: 0,
+    },
+    surfaces: undefined,
+    widths: undefined,
+    boostPads: undefined,
+    ramps: undefined,
+    itemRows: undefined,
+  };
+}
 
 export interface ArenaCollider {
   x: number;

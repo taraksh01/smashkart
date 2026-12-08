@@ -5,11 +5,11 @@
 
 import * as THREE from "three";
 import type { View } from "../render/renderer.ts";
-import { buildTrack, type TrackDef } from "../sim/track.ts";
+import { buildTrack } from "../sim/track.ts";
 import { getArenaDef, getTrackDef, THEMES } from "../sim/tracks.ts";
 import { Environment } from "../world/environment.ts";
 import { buildTrackWorld, type TrackWorld } from "../world/track.ts";
-import { Arena } from "../world/arena.ts";
+import { Arena, arenaSkyShell } from "../world/arena.ts";
 import type { GameMode } from "./session.ts";
 
 export interface PreviewSelection {
@@ -48,10 +48,11 @@ export class Showroom {
       const theme = THEMES[def.theme];
       this.arena = new Arena(def, theme, true);
       this.group.add(this.arena.group);
-      this.env = new Environment(theme, buildTrack(shellFor(def.halfX, def.halfZ)), false, 512);
+      this.env = new Environment(theme, buildTrack(arenaSkyShell(def.halfX, def.halfZ)), false, 512);
       this.group.add(this.env.group);
       this.focus.set(0, 2, 0);
       this.view.setExposure(theme.exposure);
+      this.view.scene.fog = new THREE.FogExp2(theme.fog, theme.fogDensity);
     } else {
       const def = getTrackDef(sel.trackId);
       const theme = THEMES[def.theme];
@@ -63,6 +64,7 @@ export class Showroom {
       const start = track.samples[0];
       this.focus.set(start.x, start.y + 2.5, start.z);
       this.view.setExposure(theme.exposure);
+      this.view.scene.fog = new THREE.FogExp2(theme.fog, theme.fogDensity);
     }
     this.ready = true;
   }
@@ -111,22 +113,4 @@ export class Showroom {
     this.clear();
     this.view.scene.remove(this.group);
   }
-}
-
-function shellFor(halfX: number, halfZ: number): TrackDef {
-  const base = getTrackDef("sunset-bay");
-  return {
-    ...base,
-    id: "showroom-shell",
-    width: 40,
-    shape: {
-      ...base.shape,
-      rx: halfX * 1.3,
-      rz: halfZ * 1.3,
-      points: 10,
-      harmonics: [{ k: 2, a: 0.05, phase: 0 }],
-      elevation: [],
-      yScale: 0,
-    },
-  };
 }

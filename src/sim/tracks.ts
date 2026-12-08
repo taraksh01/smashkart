@@ -399,8 +399,15 @@ export function getTrackDef(id: string): TrackDef {
   return t;
 }
 
-/** Grand Prix cup: the four headline circuits, in order. */
-export const GP_CUP = ["sunset-bay", "neon-docks", "frostbite-ridge", "canyon-run"];
+/** Grand Prix cup: every circuit, in order. */
+export const GP_CUP = [
+  "sunset-bay",
+  "neon-docks",
+  "frostbite-ridge",
+  "canyon-run",
+  "lagoon-loop",
+  "skyline-loop",
+];
 
 // ---------------------------------------------------------------------------
 // Arena battle

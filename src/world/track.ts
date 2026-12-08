@@ -257,7 +257,6 @@ export function buildTrackWorld(
   beam.position.y = 8.4;
   const beamBack = new THREE.Mesh(beamGeo, postMat);
   beamBack.position.y = 8.4;
-  beamBack.position.y += 0;
   beam.position.z = 0.4;
   gantry.add(postL, postR, beam, beamBack);
   gantry.position.set(startSample.x, startSample.y, startSample.z);
@@ -307,11 +306,9 @@ export function buildTrackWorld(
   const scenery = buildScenery(track, theme, rng, shadows, detail, keep);
   group.add(scenery);
 
-  const env = { time: 0 };
   return {
     group,
     update(dt: number, elapsed: number) {
-      env.time += dt;
       boostTex.offset.y = (boostTex.offset.y - dt * 1.6) % 1;
       const pulse = 0.75 + Math.sin(elapsed * 3) * 0.2;
       boostMat.opacity = pulse;

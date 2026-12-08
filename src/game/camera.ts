@@ -26,6 +26,8 @@ export class ChaseCamera {
   private lookAhead: number;
   private readonly baseFov: number;
   private roll = 0;
+  /** Camera shake can be turned off in the options. */
+  shakeEnabled = true;
 
   constructor(opts: ChaseOptions = {}) {
     this.baseFov = opts.fov ?? 62;
@@ -35,13 +37,8 @@ export class ChaseCamera {
     this.lookAhead = opts.lookAhead ?? (opts.arena ? 5 : 11);
   }
 
-  setMode(arena: boolean): void {
-    this.distance = arena ? 11 : 8.6;
-    this.height = arena ? 5.2 : 3.5;
-    this.lookAhead = arena ? 5 : 11;
-  }
-
   addShake(amount: number): void {
+    if (!this.shakeEnabled) return;
     this.shake = Math.min(1.4, this.shake + amount);
   }
 

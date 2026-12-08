@@ -3,17 +3,13 @@
  * simulation's controller-agnostic RaceInput shape.
  */
 
-import { NEUTRAL_INPUT, clamp, type RaceInput } from "../sim/types.ts";
+import { clamp, type RaceInput } from "../sim/types.ts";
 
 export interface FrameInput {
   players: RaceInput[];
   pause: boolean;
   mute: boolean;
   restart: boolean;
-  confirm: boolean;
-  back: boolean;
-  /** True while any bound key or pad button is active (used to unlock audio). */
-  activity: boolean;
 }
 
 type Action = "up" | "down" | "left" | "right" | "drift" | "item";
@@ -52,7 +48,6 @@ function deadzone(v: number): number {
 export class InputManager {
   private held = new Set<string>();
   private pressed = new Set<string>();
-  private released = new Set<string>();
   private steerSmooth = [0, 0];
   private prevItem = [false, false];
   private listeners: { target: EventTarget; type: string; fn: EventListener }[] = [];
@@ -68,7 +63,6 @@ export class InputManager {
     }) as EventListener;
     const onKeyUp = ((e: KeyboardEvent) => {
       this.held.delete(e.code);
-      this.released.add(e.code);
     }) as EventListener;
     const onBlur = (() => {
       this.held.clear();
@@ -187,19 +181,10 @@ export class InputManager {
       pause: this.wasPressed("Escape") || pads.some((p) => p?.buttons[9]?.pressed),
       mute: this.wasPressed("KeyM"),
       restart: this.wasPressed("KeyR"),
-      confirm: this.wasPressed("Enter"),
-      back: this.wasPressed("Escape"),
-      activity: this.held.size > 0 || pads.some((p) => p?.buttons.some((b) => b.pressed)),
     };
 
     this.pressed.clear();
-    this.released.clear();
     return frame;
-  }
-
-  /** A neutral input — used for karts with no controller. */
-  static neutral(): RaceInput {
-    return { ...NEUTRAL_INPUT };
   }
 
   dispose(): void {

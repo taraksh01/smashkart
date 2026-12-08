@@ -34,7 +34,6 @@ export interface Settings {
   music: number;
   cameraShake: boolean;
   minimap: boolean;
-  showHints: boolean;
   laps: number;
   trackId: string;
   arenaId: string;
@@ -49,7 +48,6 @@ export const DEFAULT_SETTINGS: Settings = {
   music: 0.5,
   cameraShake: true,
   minimap: true,
-  showHints: true,
   laps: 3,
   trackId: "sunset-bay",
   arenaId: "scrapyard",
@@ -59,12 +57,38 @@ export const DEFAULT_SETTINGS: Settings = {
 const KEY = "smashkart.settings.v1";
 const BESTS_KEY = "smashkart.bests.v1";
 
+const QUALITY_VALUES: Quality[] = ["low", "medium", "high", "ultra"];
+const LAP_VALUES = [1, 2, 3, 5];
+
+/** Coerce an untrusted stored blob into a valid Settings, falling back per field. */
+export function sanitiseSettings(raw: unknown): Settings {
+  const p = (raw ?? {}) as Partial<Record<keyof Settings, unknown>>;
+  const num = (v: unknown, fallback: number, lo = 0, hi = 1): number =>
+    typeof v === "number" && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : fallback;
+  const str = (v: unknown, fallback: string): string => (typeof v === "string" && v ? v : fallback);
+  const bool = (v: unknown, fallback: boolean): boolean => (typeof v === "boolean" ? v : fallback);
+  return {
+    difficulty: (Object.keys(DIFFICULTIES) as Difficulty[]).includes(p.difficulty as Difficulty)
+      ? (p.difficulty as Difficulty)
+      : DEFAULT_SETTINGS.difficulty,
+    quality: QUALITY_VALUES.includes(p.quality as Quality) ? (p.quality as Quality) : DEFAULT_SETTINGS.quality,
+    master: num(p.master, DEFAULT_SETTINGS.master),
+    sfx: num(p.sfx, DEFAULT_SETTINGS.sfx),
+    music: num(p.music, DEFAULT_SETTINGS.music),
+    cameraShake: bool(p.cameraShake, DEFAULT_SETTINGS.cameraShake),
+    minimap: bool(p.minimap, DEFAULT_SETTINGS.minimap),
+    laps: LAP_VALUES.includes(p.laps as number) ? (p.laps as number) : DEFAULT_SETTINGS.laps,
+    trackId: str(p.trackId, DEFAULT_SETTINGS.trackId),
+    arenaId: str(p.arenaId, DEFAULT_SETTINGS.arenaId),
+    kartId: str(p.kartId, DEFAULT_SETTINGS.kartId),
+  };
+}
+
 export function loadSettings(): Settings {
   try {
     const raw = localStorage.getItem(KEY);
     if (!raw) return { ...DEFAULT_SETTINGS };
-    const parsed = JSON.parse(raw) as Partial<Settings>;
-    return { ...DEFAULT_SETTINGS, ...parsed };
+    return sanitiseSettings(JSON.parse(raw));
   } catch {
     return { ...DEFAULT_SETTINGS };
   }

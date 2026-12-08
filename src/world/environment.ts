@@ -255,14 +255,14 @@ export class Environment {
       map: tex,
       color: new THREE.Color(theme.glow),
       transparent: true,
-      opacity: 0.55,
+      opacity: 0.42,
       depthWrite: false,
       depthTest: false,
       blending: THREE.AdditiveBlending,
       fog: false,
     });
     this.glow = new THREE.Sprite(mat);
-    this.glow.scale.setScalar(radius * 0.55);
+    this.glow.scale.setScalar(radius * 0.32);
     this.glow.frustumCulled = false;
     this.group.add(this.glow);
   }

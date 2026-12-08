@@ -6,7 +6,7 @@
 import { View, QUALITY_PRESETS } from "../render/renderer.ts";
 import { InputManager } from "../core/input.ts";
 import { AudioEngine } from "../core/audio.ts";
-import { loadSettings, recordBest, saveSettings, type Settings } from "../core/settings.ts";
+import { loadBests, loadSettings, recordBest, saveSettings, type Settings } from "../core/settings.ts";
 import { MenuView, type StartOptions } from "../ui/menu.ts";
 import { HudView } from "../ui/hud.ts";
 import { Session, type HudStanding, type GameMode, type SessionConfig } from "./session.ts";
@@ -34,6 +34,12 @@ export class Game {
   private unlockArmed = true;
   private gp: { races: string[]; index: number; points: Map<string, number>; results: HudStanding[][] } | null = null;
   private preview: { trackId: string; arenaId: string; mode: GameMode } = { trackId: "sunset-bay", arenaId: "scrapyard", mode: "quick" };
+  private disposed = false;
+  private onUnlock = (): void => this.unlockAudio();
+  private onResize = (): void => this.view.resize(window.innerWidth, window.innerHeight);
+  private onVisibility = (): void => {
+    if (document.hidden && this.session && this.session.phase === "racing" && !this.paused) this.setPaused(true);
+  };
 
   constructor(canvas: HTMLCanvasElement) {
     this.settings = loadSettings();
@@ -70,21 +76,10 @@ export class Game {
     this.menu.show("menu");
 
     // A user gesture is required before Web Audio may start.
-    const unlock = (): void => {
-      if (!this.unlockArmed) return;
-      this.unlockArmed = false;
-      void this.audio.unlock().then(() => {
-        this.audio.setVolumes(this.settings.master, this.settings.sfx, this.settings.music);
-        this.audio.startMusic("menu");
-      });
-    };
-    window.addEventListener("pointerdown", unlock, { once: false });
-    window.addEventListener("keydown", unlock, { once: false });
-
-    window.addEventListener("resize", () => this.view.resize(window.innerWidth, window.innerHeight));
-    document.addEventListener("visibilitychange", () => {
-      if (document.hidden && this.session && this.session.phase === "racing" && !this.paused) this.setPaused(true);
-    });
+    window.addEventListener("pointerdown", this.onUnlock);
+    window.addEventListener("keydown", this.onUnlock);
+    window.addEventListener("resize", this.onResize);
+    document.addEventListener("visibilitychange", this.onVisibility);
 
     let frames = 0;
     this.view.renderer.setAnimationLoop((now: number) => {
@@ -98,6 +93,15 @@ export class Game {
   }
 
   // -------------------------------------------------------------------------
+
+  private unlockAudio(): void {
+    if (!this.unlockArmed) return;
+    this.unlockArmed = false;
+    void this.audio.unlock().then(() => {
+      this.audio.setVolumes(this.settings.master, this.settings.sfx, this.settings.music);
+      this.audio.startMusic("menu");
+    });
+  }
 
   private loop(now: number): void {
     const dt = this.lastTime === 0 ? 1 / 60 : Math.min((now - this.lastTime) / 1000, 0.05);
@@ -163,14 +167,12 @@ export class Game {
     if (qualityChanged) {
       this.view.setOptions(QUALITY_PRESETS[next.quality]);
     }
+    this.hud.setMinimap(next.minimap);
+    this.session?.setCameraShake(next.cameraShake);
   }
 
   private refreshBestNote(): void {
-    const bests = JSON.parse(localStorage.getItem("smashkart.bests.v1") ?? "{}") as Record<
-      string,
-      { lap: number; race: number }
-    >;
-    const best = bests[this.preview.trackId];
+    const best = loadBests()[this.preview.trackId];
     if (best) {
       this.menu.setBestNote(`Best at ${this.preview.trackId}: lap ${formatTime(best.lap)}`);
     } else {
@@ -204,6 +206,7 @@ export class Game {
       gridSize: isArena ? ARENA_GRID : opts.mode === "time" ? 1 : RACE_GRID,
       seed: (Math.random() * 0xffffffff) >>> 0,
       quality: this.settings.quality,
+      cameraShake: this.settings.cameraShake,
     };
     this.settings = { ...this.settings, trackId: opts.trackId, arenaId: opts.arenaId, laps: opts.laps, difficulty: opts.difficulty, kartId: opts.kartIds[0] };
     saveSettings(this.settings);
@@ -213,6 +216,7 @@ export class Game {
     this.showroom = new Showroom(this.view);
     this.menu.hideAll();
     this.hud.setPlayerCount(opts.players);
+    this.hud.setMinimap(this.settings.minimap);
     this.hud.setVisible(true);
     this.paused = false;
     this.resultsTimer = 3.2;
@@ -299,6 +303,8 @@ export class Game {
         cta: "Race again",
         ctaAction: "again",
         secondary: "Main menu",
+        hideLaps: true,
+        scoreLabel: "Takedowns",
       });
       return;
     }
@@ -314,6 +320,7 @@ export class Game {
         this.menu.showResults("Championship standings", this.championshipTable(), {
           cta: "New Grand Prix",
           ctaAction: "again",
+          scoreLabel: "Points",
         });
       } else {
         const player = standings.find((s) => s.isPlayer);
@@ -358,5 +365,24 @@ export class Game {
     this.audio.startMusic("menu");
     if (!this.showroom) this.showroom = new Showroom(this.view);
     this.showroom.load({ trackId: this.settings.trackId, arenaId: this.settings.arenaId, mode: "quick" });
+  }
+
+  /** Tear everything down: used by Vite HMR so reloads don't stack loops. */
+  dispose(): void {
+    if (this.disposed) return;
+    this.disposed = true;
+    this.view.renderer.setAnimationLoop(null);
+    window.removeEventListener("pointerdown", this.onUnlock);
+    window.removeEventListener("keydown", this.onUnlock);
+    window.removeEventListener("resize", this.onResize);
+    document.removeEventListener("visibilitychange", this.onVisibility);
+    this.endSession();
+    this.showroom.dispose();
+    this.view.dispose();
+    this.input.dispose();
+    this.audio.dispose();
+    if ((window as unknown as { __game?: Game }).__game === this) {
+      delete (window as unknown as { __game?: Game }).__game;
+    }
   }
 }
