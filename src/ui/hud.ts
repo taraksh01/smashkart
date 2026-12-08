@@ -150,6 +150,7 @@ export class HudView {
     nodes.hp.classList.toggle("is-low", hpFrac < 0.34);
 
     const bits: string[] = [];
+    bits.push(`${Math.round(hpFrac * 100)}%`);
     if (kart.hits > 0) bits.push(`⚔ ${kart.hits}`);
     if (kart.shield > 0) bits.push("Shield");
     if (kart.stunned) bits.push("Spun out");

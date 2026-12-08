@@ -252,13 +252,16 @@ export function buildTrackWorld(
   const postR = new THREE.Mesh(postGeo, postMat);
   postL.position.set(startSample.nx * halfW, 4.5, startSample.nz * halfW);
   postR.position.set(-startSample.nx * halfW, 4.5, -startSample.nz * halfW);
-  const beamGeo = keep(new THREE.BoxGeometry(halfW * 2 + 1.2, 2.6, 0.7));
-  const beam = new THREE.Mesh(beamGeo, beamMat);
-  beam.position.y = 8.4;
-  const beamBack = new THREE.Mesh(beamGeo, postMat);
-  beamBack.position.y = 8.4;
-  beam.position.z = 0.4;
-  gantry.add(postL, postR, beam, beamBack);
+  const trussGeo = keep(new THREE.BoxGeometry(halfW * 2 + 1.2, 0.7, 0.6));
+  const beam = new THREE.Mesh(trussGeo, postMat);
+  beam.position.y = 9.3;
+  // A checkered banner hangs beneath the truss so the gantry reads as a start
+  // gate instead of a black plank across the sky.
+  const bannerGeo = keep(new THREE.PlaneGeometry(halfW * 2, 2.4, 1, 1));
+  const banner = new THREE.Mesh(bannerGeo, beamMat);
+  banner.position.set(0, 7.7, 0);
+  banner.material.side = THREE.DoubleSide;
+  gantry.add(postL, postR, beam, banner);
   gantry.position.set(startSample.x, startSample.y, startSample.z);
   gantry.rotation.y = Math.atan2(startSample.dx, startSample.dz);
   gantry.traverse((o) => {
