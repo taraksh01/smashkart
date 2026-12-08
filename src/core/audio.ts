@@ -52,6 +52,7 @@ export class AudioEngine {
 
   private volumes = { master: 0.85, sfx: 0.9, music: 0.5 };
   private muted = false;
+  private engineMuted = false;
 
   private musicTimer: number | null = null;
   private mood: MusicMood = "menu";
@@ -107,6 +108,12 @@ export class AudioEngine {
     this.applyVolumes();
   }
 
+  /** Silence all engine voices (used while paused). */
+  setEngineMuted(muted: boolean): void {
+    this.engineMuted = muted;
+    this.applyVolumes();
+  }
+
   toggleMute(): boolean {
     this.setMuted(!this.muted);
     return this.muted;
@@ -122,7 +129,7 @@ export class AudioEngine {
     this.master.gain.value = m;
     this.sfxBus.gain.value = this.volumes.sfx;
     this.musicBus.gain.value = this.volumes.music * 0.6;
-    this.engineBus.gain.value = this.volumes.sfx * 0.9;
+    this.engineBus.gain.value = this.engineMuted ? 0 : this.volumes.sfx * 0.9;
   }
 
   // --- one-shot effects ------------------------------------------------------
