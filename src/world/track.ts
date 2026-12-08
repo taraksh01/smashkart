@@ -260,6 +260,8 @@ export function buildTrackWorld(
   const bannerGeo = keep(new THREE.PlaneGeometry(halfW * 2, 2.4, 1, 1));
   const banner = new THREE.Mesh(bannerGeo, beamMat);
   banner.position.set(0, 7.7, 0);
+  // Face the oncoming karts, otherwise the text reads mirrored on approach.
+  banner.rotation.y = Math.PI;
   banner.material.side = THREE.DoubleSide;
   gantry.add(postL, postR, beam, banner);
   gantry.position.set(startSample.x, startSample.y, startSample.z);
