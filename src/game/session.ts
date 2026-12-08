@@ -4,8 +4,10 @@
  */
 
 import type { View } from "../render/renderer.ts";
+import { QUALITY_PRESETS } from "../render/renderer.ts";
 import type { PerspectiveCamera } from "three";
-import { buildTrack, gridSlots, type Track, type TrackDef } from "../sim/track.ts";
+import * as THREE from "three";
+import { buildTrack, gridSlots, type Track } from "../sim/track.ts";
 import { getArenaDef, getTrackDef, THEMES, type Theme } from "../sim/tracks.ts";
 import { DIFFICULTIES, type Difficulty } from "../core/settings.ts";
 import type { Quality } from "../render/renderer.ts";
@@ -15,7 +17,7 @@ import { clamp, type RaceInput, type Surface } from "../sim/types.ts";
 import { Rng } from "../sim/rng.ts";
 import { Environment } from "../world/environment.ts";
 import { buildTrackWorld, type TrackWorld } from "../world/track.ts";
-import { Arena } from "../world/arena.ts";
+import { Arena, arenaSkyShell } from "../world/arena.ts";
 import { Kart, KART_COLORS, KART_PRESETS, type KartStats } from "../entities/kart.ts";
 import { Pickups } from "../entities/pickups.ts";
 import { Projectiles, type HitEvent } from "../entities/projectiles.ts";
@@ -41,6 +43,8 @@ export interface SessionConfig {
   gridSize: number;
   seed: number;
   quality: Quality;
+  /** Camera impact shake toggle from the options. */
+  cameraShake: boolean;
   /** Seconds of countdown before the lights go out. */
   countdown?: number;
 }
@@ -175,7 +179,8 @@ export class Session {
     this.countdown = config.countdown ?? 3.6;
 
     const isArena = config.mode === "arena";
-    const shadows = config.quality !== "low";
+    const preset = QUALITY_PRESETS[config.quality];
+    const shadows = preset.shadows;
     const detail = config.quality === "high" || config.quality === "ultra";
 
     if (isArena) {
@@ -184,14 +189,14 @@ export class Session {
       this.arena = new Arena(def, this.theme, detail);
       view.scene.add(this.arena.group);
       // Arenas need a sky and sun too; a small synthetic loop gives us bounds.
-      this.env = new Environment(this.theme, buildTrack(skyShell(def.halfX, def.halfZ)), false, 512);
+      this.env = new Environment(this.theme, buildTrack(arenaSkyShell(def.halfX, def.halfZ)), false, 512);
       view.scene.add(this.env.group);
     } else {
       const def = getTrackDef(config.trackId);
       this.theme = THEMES[def.theme];
       const track = buildTrack(def);
       this.track = track;
-      this.env = new Environment(this.theme, track, shadows, 2048);
+      this.env = new Environment(this.theme, track, shadows, preset.shadowMapSize);
       view.scene.add(this.env.group);
       this.world = buildTrackWorld(track, this.theme, shadows, detail);
       view.scene.add(this.world.group);
@@ -201,6 +206,9 @@ export class Session {
         this.minimapPoints.push({ ...this.minimapPoints[0] });
       }
     }
+
+    // Atmospheric depth. The theme has always carried fog data; now it's used.
+    view.scene.fog = new THREE.FogExp2(this.theme.fog, this.theme.fogDensity);
 
     this.effects = new Effects(shadows);
     this.projectiles = new Projectiles(
@@ -299,6 +307,7 @@ export class Session {
     for (let p = 0; p < Math.max(1, players); p++) {
       const kart = this.playerList[p] ?? this.karts[0];
       const cam = new ChaseCamera({ arena: isArena });
+      cam.shakeEnabled = this.config.cameraShake;
       cam.reset(kart);
       this.cameras.push(cam);
     }
@@ -660,8 +669,8 @@ export class Session {
         b.vehicle.vz -= nz * impulse * (wa / total) * 2;
 
         const closing = Math.abs(rel);
-        if (closing <= 16) continue;
-        const damage = clamp((closing - 16) * 0.7, 0, 14);
+        if (closing <= 8) continue;
+        const damage = clamp((closing - 8) * 0.9, 0, 22);
         const victim = a.stats.weight <= b.stats.weight ? a : b;
         const attacker = victim === a ? b : a;
         const res = victim.applyHit(damage, attacker.id, 0.35);
@@ -824,10 +833,11 @@ export class Session {
       if (victim.isPlayer) this.setMessage("KART DOWN", 2.2, "bad");
       else if (attacker?.isPlayer) this.setMessage("TAKEDOWN!", 1.6, "big");
     } else {
-      victim.hp = victim.maxHp * 0.55;
+      // Circuits: destroyed karts sit out a recovery, which costs real track time.
+      victim.hp = victim.maxHp * 0.35;
       victim.vehicle.stun = Math.max(victim.vehicle.stun, 1.6);
-      victim.respawnTimer = 1.8;
-      if (victim.isPlayer) this.setMessage("SMASHED — RECOVERING", 1.8, "bad");
+      victim.respawnTimer = 3.2;
+      if (victim.isPlayer) this.setMessage("SMASHED — RECOVERING", 2.2, "bad");
     }
   }
 
@@ -1055,6 +1065,11 @@ export class Session {
     return this.playerList;
   }
 
+  /** Camera impact shake toggle, applied live from the options. */
+  setCameraShake(on: boolean): void {
+    for (const cam of this.cameras) cam.shakeEnabled = on;
+  }
+
   /** Cameras to render this session's split-screen viewports. */
   get renderCameras(): PerspectiveCamera[] {
     return this.cameras.map((c) => c.camera);
@@ -1122,28 +1137,4 @@ export class Session {
     this.view.scene.remove(this.env.group);
     this.env.dispose();
   }
-}
-
-/** A tiny synthetic loop whose bounds give an arena its sky and terrain. */
-function skyShell(halfX: number, halfZ: number): TrackDef {
-  const base = getTrackDef("sunset-bay");
-  return {
-    ...base,
-    id: "arena-shell",
-    width: 40,
-    shape: {
-      ...base.shape,
-      rx: halfX * 1.3,
-      rz: halfZ * 1.3,
-      points: 10,
-      harmonics: [{ k: 2, a: 0.05, phase: 0 }],
-      elevation: [],
-      yScale: 0,
-    },
-    surfaces: undefined,
-    widths: undefined,
-    boostPads: undefined,
-    ramps: undefined,
-    itemRows: undefined,
-  };
 }

@@ -100,7 +100,7 @@ export class Pickups {
         const dy = k.vehicle.y + k.groundY - b.spot.y;
         if (dx * dx + dz * dz < 3.4 && Math.abs(dy) < 2.6) {
           b.active = false;
-          b.respawn = 4.5;
+          b.respawn = 2.8;
           b.root.visible = false;
           onCollect(k, b.spot);
           break;

@@ -336,7 +336,8 @@ export class AiDriver {
     }
 
     const fire = (): boolean => {
-      this.kart.item = null;
+      // Do NOT clear the item here — the session fires it via useItem() so the
+      // projectile/effect actually spawns. Clearing it here discarded weapons.
       this.itemTimer = 0;
       return true;
     };
@@ -349,19 +350,20 @@ export class AiDriver {
       case "shield":
         return kart.hp < kart.maxHp * 0.85 || nearestDist < 40 ? fire() : false;
       case "pulse":
-        return nearestDist < 13 ? fire() : false;
+        return nearestDist < 16 ? fire() : false;
       case "shock":
-        return this.rng.chance(0.25) ? fire() : false;
+        return this.rng.chance(battle ? 0.5 : 0.4) ? fire() : false;
       case "homing":
-        return aheadDist < 110 ? fire() : false;
+        return aheadDist < 200 ? fire() : false;
       case "missile":
       case "triple":
-        return (aheadDist < 65 && Math.abs(aheadSide) < 7 && aheadDist > 6) || (battle && aheadDist < 40)
+        // Fire readily: a weapon held all race is the same as no weapon.
+        return (aheadDist < 120 && aheadDist > 4 && Math.abs(aheadSide) < 16) || (battle && aheadDist < 55)
           ? fire()
           : false;
       case "mine":
       case "oil":
-        return behindDist < 26 ? fire() : false;
+        return behindDist < 45 || (battle && nearestDist < 60) ? fire() : false;
       default:
         return false;
     }
