@@ -5,6 +5,7 @@
  */
 
 import { KART_PRESETS } from "../entities/kart.ts";
+import { ITEMS } from "../combat/items.ts";
 import { ARENAS, THEMES, TRACKS, trackAccent } from "../sim/tracks.ts";
 import { DIFFICULTIES, type Difficulty, type Settings } from "../core/settings.ts";
 import { formatTime } from "../sim/race.ts";
@@ -54,6 +55,7 @@ export class MenuView {
     kartIds: ["bolt", "wasabi"],
   };
   private resultsCta = "Race again";
+  private backTarget: ScreenName = "menu";
 
   constructor(cb: MenuCallbacks) {
     this.cb = cb;
@@ -71,6 +73,7 @@ export class MenuView {
     this.buildOptions();
     this.renderTrackCards();
     this.renderKartCards();
+    this.renderWeaponList();
   }
 
   private onClick(e: MouseEvent): void {
@@ -94,13 +97,16 @@ export class MenuView {
         this.openSetup("time");
         break;
       case "options":
+        this.backTarget = this.current === "pause" ? "pause" : "menu";
         this.show("options");
         break;
       case "help":
+        this.backTarget = this.current === "pause" ? "pause" : "menu";
         this.show("help");
         break;
       case "menu":
-        this.show("menu");
+        this.show(this.backTarget);
+        this.backTarget = "menu";
         break;
       case "start":
         this.cb.onStart({
@@ -120,6 +126,7 @@ export class MenuView {
         this.cb.onRestart();
         break;
       case "quit":
+        if (this.current === "pause" && !window.confirm("Quit to the main menu? This race will be lost.")) break;
         this.cb.onQuit();
         break;
       case "again":
@@ -172,6 +179,8 @@ export class MenuView {
     const lapsField = el("laps-field");
     const isArena = mode === "arena";
     lapsField.hidden = isArena;
+    // The Grand Prix cup order is fixed, so the track picker is meaningless there.
+    el("track-field").hidden = mode === "gp";
     if (mode === "time") this.selection.laps = 3;
 
     const p2Field = document.getElementById("kart-field-p2");
@@ -254,8 +263,18 @@ export class MenuView {
     }
   }
 
-  private renderKartCards(): void {
-    for (const [slot, containerId] of [[0, "kart-cards"], [1, "kart-cards-p2"]] as [number, string][]) {
+  private renderWeaponList(): void {
+    const list = document.getElementById("weapon-list");
+    if (!list) return;
+    list.innerHTML = "";
+    for (const item of Object.values(ITEMS)) {
+      const li = document.createElement("li");
+      li.innerHTML = `<span class="wl-name" style="color:#${item.color.toString(16).padStart(6, "0")}">${item.name}</span><span class="wl-blurb">${item.blurb}</span>`;
+      list.appendChild(li);
+    }
+  }
+
+  private renderKartCards(): void {    for (const [slot, containerId] of [[0, "kart-cards"], [1, "kart-cards-p2"]] as [number, string][]) {
       const container = document.getElementById(containerId);
       if (!container) continue;
       container.innerHTML = "";
@@ -474,13 +493,15 @@ export class MenuView {
   showResults(
     title: string,
     standings: HudStanding[],
-    options: { cta?: string; secondary?: string; ctaAction?: "again" | "next" } = {},
+    options: { cta?: string; secondary?: string; ctaAction?: "again" | "next"; scoreLabel?: string; hideLaps?: boolean } = {},
   ): void {
     el("results-title").textContent = title;
+    const scoreLabel = options.scoreLabel ?? "Hits";
+    const lapsHead = options.hideLaps ? "" : "<th>Laps</th>";
     const table = el("results-table");
     table.innerHTML = `
       <thead><tr>
-        <th>Pos</th><th>Kart</th><th>Laps</th><th>Best lap</th><th>Condition</th><th>Hits</th><th>Time</th>
+        <th>Pos</th><th>Kart</th>${lapsHead}<th>Best lap</th><th>Condition</th><th>${scoreLabel}</th><th>Time</th>
       </tr></thead>`;
     const tbody = document.createElement("tbody");
     for (const row of standings) {
@@ -488,10 +509,11 @@ export class MenuView {
       if (row.isPlayer) tr.className = "is-you";
       if (row.position === 1) tr.classList.add("p1");
       const condition = row.eliminated ? "Out" : `${Math.round(row.hp)}%`;
+      const lapsCell = options.hideLaps ? "" : `<td>${row.eliminated ? "—" : `${row.lap}/${row.totalLaps}`}</td>`;
       tr.innerHTML = `
         <td>${row.position}</td>
         <td><span class="swatch" style="background:#${row.color.toString(16).padStart(6, "0")}"></span>${row.name}</td>
-        <td>${row.eliminated ? "—" : `${row.lap}/${row.totalLaps}`}</td>
+        ${lapsCell}
         <td>${Number.isFinite(row.bestLap) ? formatTime(row.bestLap) : "—"}</td>
         <td>${condition}</td>
         <td>${row.hits}</td>

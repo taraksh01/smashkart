@@ -3,13 +3,15 @@
  * centre message. One instance drives both the single and split-screen layouts.
  */
 
-import { ITEM_ORDER, drawItemIcon } from "../combat/items.ts";
-import { ordinal } from "../sim/race.ts";
+import { ITEMS, ITEM_ORDER, drawItemIcon } from "../combat/items.ts";
+import { ordinal, formatTime } from "../sim/race.ts";
 import type { HudKart, HudState } from "../game/session.ts";
 
 interface PlayerNodes {
   root: HTMLElement;
   lap: HTMLElement;
+  time: HTMLElement;
+  lapDelta: HTMLElement;
   pos: HTMLElement;
   posSuffix: HTMLElement;
   minimap: HTMLCanvasElement;
@@ -55,6 +57,8 @@ export class HudView {
       {
         root: pick("hud-p1"),
         lap: pick("p1-lap"),
+        time: pick("p1-time"),
+        lapDelta: pick("p1-lapdelta"),
         pos: pick("p1-pos"),
         posSuffix: pick("p1-pos-suffix"),
         minimap: pick<HTMLCanvasElement>("p1-minimap"),
@@ -70,6 +74,8 @@ export class HudView {
       {
         root: pick("hud-p2"),
         lap: pick("p2-lap"),
+        time: pick("p2-time"),
+        lapDelta: pick("p2-lapdelta"),
         pos: pick("p2-pos"),
         posSuffix: pick("p2-pos-suffix"),
         minimap: pick<HTMLCanvasElement>("p2-minimap"),
@@ -94,6 +100,11 @@ export class HudView {
     this.ui.classList.toggle("split", count > 1);
     this.players[1].root.hidden = count < 2;
     this.players[0].root.hidden = false;
+  }
+
+  /** Show or hide the corner minimaps (options toggle). */
+  setMinimap(on: boolean): void {
+    this.ui.classList.toggle("no-minimap", !on);
   }
 
   update(state: HudState, dt: number): void {
@@ -131,11 +142,15 @@ export class HudView {
     nodes.posSuffix.textContent = ordinal(kart.position);
     nodes.speed.textContent = String(Math.round(kart.speedKmh));
 
+    nodes.time.textContent = formatTime(state.raceTime);
+    nodes.lapDelta.textContent = this.lapDeltaText(kart, state);
+
     const hpFrac = Math.max(0, kart.hp / kart.maxHp);
     nodes.hp.style.width = `${(hpFrac * 100).toFixed(1)}%`;
     nodes.hp.classList.toggle("is-low", hpFrac < 0.34);
 
     const bits: string[] = [];
+    if (kart.hits > 0) bits.push(`⚔ ${kart.hits}`);
     if (kart.shield > 0) bits.push("Shield");
     if (kart.stunned) bits.push("Spun out");
     if (kart.wrongWay) bits.push("Wrong way");
@@ -157,6 +172,18 @@ export class HudView {
     nodes.center.hidden = !kart.finished;
 
     this.renderMinimap(nodes, state);
+  }
+
+  private lapDeltaText(kart: HudKart, state: HudState): string {
+    if (Number.isFinite(kart.lastLap)) {
+      if (Number.isFinite(kart.bestLap) && Math.abs(kart.bestLap - kart.lastLap) > 1e-3) {
+        const d = kart.lastLap - kart.bestLap;
+        return `${d >= 0 ? "+" : "−"}${Math.abs(d).toFixed(3)}`;
+      }
+      return "BEST";
+    }
+    if (kart.position > 1 && state.gapMeters > 0) return `+${Math.round(state.gapMeters)}m`;
+    return kart.position === 1 ? "LEAD" : "";
   }
 
   private renderItem(nodes: PlayerNodes, kart: HudKart): void {
@@ -263,19 +290,7 @@ export class HudView {
 }
 
 function itemLabel(id: string): string {
-  const names: Record<string, string> = {
-    turbo: "Nitro",
-    homing: "Tracker",
-    missile: "Bolt",
-    triple: "Triple Bolt",
-    mine: "Mine",
-    shield: "Barrier",
-    shock: "Blackout",
-    oil: "Slick",
-    repair: "Patch Kit",
-    pulse: "Shockwave",
-  };
-  return names[id] ?? id;
+  return ITEMS[id as keyof typeof ITEMS]?.name ?? id;
 }
 
 function hexColor(color: number): string {

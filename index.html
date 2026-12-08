@@ -73,7 +73,7 @@
         <button class="back" data-action="menu" aria-label="Back to menu">‹ Back</button>
         <h1 class="screen-title" id="setup-title">Set up the race</h1>
         <div class="setup-grid">
-          <div class="field">
+          <div class="field" id="track-field">
             <span class="field-label">Track</span>
             <div class="track-cards" id="track-cards"></div>
           </div>
@@ -110,6 +110,8 @@
             <div class="hud-lap">
               <span class="k">Lap</span>
               <span class="v" id="p1-lap">1/3</span>
+              <span class="t" id="p1-time">0:00.000</span>
+              <span class="t2" id="p1-lapdelta"></span>
             </div>
             <div class="hud-pos"><span class="v" id="p1-pos">1</span><span class="suffix" id="p1-pos-suffix">st</span></div>
             <canvas class="minimap" id="p1-minimap" width="180" height="180" aria-label="Minimap"></canvas>
@@ -130,7 +132,7 @@
 
         <div class="hud-player hud-player--p2" id="hud-p2" hidden>
           <div class="hud-top">
-            <div class="hud-lap"><span class="k">Lap</span><span class="v" id="p2-lap">1/3</span></div>
+            <div class="hud-lap"><span class="k">Lap</span><span class="v" id="p2-lap">1/3</span><span class="t" id="p2-time">0:00.000</span><span class="t2" id="p2-lapdelta"></span></div>
             <div class="hud-pos"><span class="v" id="p2-pos">2</span><span class="suffix" id="p2-pos-suffix">nd</span></div>
             <canvas class="minimap" id="p2-minimap" width="180" height="180" aria-label="Minimap"></canvas>
           </div>
@@ -157,6 +159,8 @@
         <div class="card">
           <h2>Paused</h2>
           <button class="cta" data-action="resume">Resume</button>
+          <button class="ghost-btn" data-action="options">Options</button>
+          <button class="ghost-btn" data-action="help">Controls</button>
           <button class="ghost-btn" data-action="restart">Restart</button>
           <button class="ghost-btn" data-action="quit">Quit to menu</button>
         </div>
@@ -217,6 +221,10 @@
         <div class="help-tips">
           <h3>How to win</h3>
           <p>Hold <kbd>Shift</kbd> into a corner to drift and charge a boost — release for speed. Drive over item boxes to arm a weapon, then <kbd>Space</kbd> to fire. Weapons drain a rival's condition; knock it to zero and they spin out.</p>
+        </div>
+        <div class="help-weapons">
+          <h3>Weapons</h3>
+          <ul class="weapon-list" id="weapon-list"></ul>
         </div>
       </section>
     </div>
