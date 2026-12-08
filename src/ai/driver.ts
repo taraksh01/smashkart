@@ -62,7 +62,7 @@ export function buildRacingLine(track: Track): Float32Array {
 }
 
 export class AiDriver {
-  private track: Track;
+  private track: Track | null;
   private kart: Kart;
   private rng: Rng;
   private cfg: AiConfig;
@@ -76,7 +76,7 @@ export class AiDriver {
   private desiredItemDelay: number;
   private throttleJitter = 0;
 
-  constructor(track: Track, kart: Kart, rng: Rng, cfg: AiConfig, line: Float32Array) {
+  constructor(track: Track | null, kart: Kart, rng: Rng, cfg: AiConfig, line: Float32Array) {
     this.track = track;
     this.kart = kart;
     this.rng = rng;
@@ -91,8 +91,9 @@ export class AiDriver {
   }
 
   updateRace(ctx: AiContext): RaceInput {
-    const v = this.kart.vehicle;
     const track = this.track;
+    if (!track) return { throttle: 1, brake: 0, steer: 0, drift: false, useItem: false };
+    const v = this.kart.vehicle;
     const racer = this.racer();
     const dt = ctx.dt;
 
@@ -114,11 +115,11 @@ export class AiDriver {
     let offset = this.line[this.lineIndex];
     offset += this.avoidance(ctx, look) * 0.55;
     offset += this.mistakeOffset;
-    offset = clamp(offset, -this.track.sampleAt(targetS).width * 0.86, this.track.sampleAt(targetS).width * 0.86);
+    const targetSample = track.sampleAt(targetS);
+    offset = clamp(offset, -targetSample.width * 0.86, targetSample.width * 0.86);
 
-    const sm = track.sampleAt(targetS);
-    const tx = sm.x + sm.nx * offset;
-    const tz = sm.z + sm.nz * offset;
+    const tx = targetSample.x + targetSample.nx * offset;
+    const tz = targetSample.z + targetSample.nz * offset;
     const desiredHeading = Math.atan2(tx - v.x, tz - v.z);
 
     let steer = clamp(angleDelta(v.heading, desiredHeading) * STEER_GAIN, -1, 1);
@@ -286,8 +287,10 @@ export class AiDriver {
   }
 
   private onRoad(): boolean {
+    const track = this.track;
+    if (!track) return true;
     const v = this.kart.vehicle;
-    const r = this.track.nearest(v.x, v.z, this.racer().hint);
+    const r = track.nearest(v.x, v.z, this.racer().hint);
     return r.onRoad;
   }
 

@@ -94,6 +94,9 @@ export class Kart {
   groundY = 0;
   surfacePitch = 0;
   steerVisual = 0;
+  /** Seconds spent far off the circuit, before a rescue respawn. */
+  outTimer = 0;
+  offRoad = false;
 
   ai: AiDriver | null = null;
 
