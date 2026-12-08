@@ -4,11 +4,13 @@
  */
 
 import * as THREE from "three";
-import type { Track } from "../sim/track.ts";
 import type { Kart } from "./kart.ts";
 import type { Effects } from "./effects.ts";
 
 export type ProjectileKind = "homing" | "missile" | "mine" | "oil" | "pulse";
+
+/** Returns the ground height under a world position, for circuits or arenas. */
+export type GroundProvider = (x: number, z: number) => number;
 
 export interface Projectile {
   kind: ProjectileKind;
@@ -61,13 +63,13 @@ export class Projectiles {
   readonly group = new THREE.Group();
   private list: Projectile[] = [];
   private pool = new Map<ProjectileKind, THREE.Object3D[]>();
-  private track: Track;
+  private groundAt: GroundProvider;
   private effects: Effects;
   private geometries: THREE.BufferGeometry[] = [];
   private materials: THREE.Material[] = [];
 
-  constructor(track: Track, effects: Effects, shadows: boolean) {
-    this.track = track;
+  constructor(groundAt: GroundProvider, effects: Effects, shadows: boolean) {
+    this.groundAt = groundAt;
     this.effects = effects;
     void shadows;
   }
@@ -212,12 +214,9 @@ export class Projectiles {
         p.z += p.vz * dt;
         p.y += p.vy * dt;
         // Fly level with the road.
-        const near = this.track.nearest(p.x, p.z);
-        const groundY = this.track.sampleAt(near.s).y;
-        p.y += (groundY + 0.7 - p.y) * Math.min(1, dt * 6);
+        p.y += (this.groundAt(p.x, p.z) + 0.7 - p.y) * Math.min(1, dt * 6);
       } else {
-        const near = this.track.nearest(p.x, p.z, -1);
-        p.y = this.track.sampleAt(near.s).y + (p.kind === "oil" ? 0.05 : 0.0);
+        p.y = this.groundAt(p.x, p.z) + (p.kind === "oil" ? 0.05 : 0.0);
       }
 
       p.mesh.position.set(p.x, p.y, p.z);

@@ -7,6 +7,7 @@ import * as THREE from "three";
 import { createVehicle, type Vehicle } from "../sim/vehicle.ts";
 import { createRacer, type Racer } from "../sim/race.ts";
 import { ITEMS, type ItemId } from "../combat/items.ts";
+import type { AiDriver } from "../ai/driver.ts";
 import { treadMap } from "../render/textures.ts";
 import { clamp } from "../sim/types.ts";
 
@@ -94,7 +95,7 @@ export class Kart {
   surfacePitch = 0;
   steerVisual = 0;
 
-  ai: { update(dt: number): void } | null = null;
+  ai: AiDriver | null = null;
 
   private readonly chassis = new THREE.Group();
   private readonly wheels: THREE.Mesh[] = [];
